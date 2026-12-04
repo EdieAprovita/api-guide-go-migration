@@ -1,0 +1,14 @@
+flowchart LR
+    client[Cliente público]
+    handler[HTTP handler\nnet/http]
+    repo[RestaurantRepository\ncontrato de dominio]
+    mongo[MongoDB\nrestaurants + 2dsphere]
+    health[/health]
+    ready[/health/ready]
+
+    client -->|GET /api/v1/restaurants/:id| handler
+    handler -->|FindByID + validación ObjectId| repo
+    repo -->|lectura| mongo
+    client --> health
+    client --> ready
+    ready -->|Ping| mongo

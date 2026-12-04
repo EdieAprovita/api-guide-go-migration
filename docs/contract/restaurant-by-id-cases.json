@@ -1,0 +1,26 @@
+[
+  {
+    "name": "valid",
+    "request": { "method": "GET", "path": "/api/v1/restaurants/000000000000000000000001" },
+    "expectedStatus": 200,
+    "expectedMessage": "Restaurant fetched successfully"
+  },
+  {
+    "name": "invalid_object_id",
+    "request": { "method": "GET", "path": "/api/v1/restaurants/not-an-object-id" },
+    "expectedStatus": 400,
+    "expectedMessage": "Invalid ID format"
+  },
+  {
+    "name": "missing_document",
+    "request": { "method": "GET", "path": "/api/v1/restaurants/000000000000000000000002" },
+    "expectedStatus": 404,
+    "expectedMessage": "Restaurant not found"
+  },
+  {
+    "name": "conditional_not_modified",
+    "request": { "method": "GET", "path": "/api/v1/restaurants/000000000000000000000001", "headers": { "If-None-Match": "<etag-from-first-response>" } },
+    "expectedStatus": 304,
+    "expectedMessage": ""
+  }
+]
