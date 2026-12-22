@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
@@ -15,6 +17,8 @@ type fakeRepository struct {
 	item     restaurant.Restaurant
 	findErr  error
 	readyErr error
+	items    []restaurant.Restaurant
+	listErr  error
 }
 
 func (f fakeRepository) FindByID(_ context.Context, _ string) (restaurant.Restaurant, error) {
@@ -27,6 +31,13 @@ func (f fakeRepository) FindByID(_ context.Context, _ string) (restaurant.Restau
 	return f.item, nil
 }
 func (f fakeRepository) Ready(context.Context) error { return f.readyErr }
+
+func (f fakeRepository) List(context.Context) ([]restaurant.Restaurant, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	return f.items, nil
+}
 
 func TestHealth(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
@@ -46,6 +57,60 @@ func TestReadinessFailure(t *testing.T) {
 	}
 }
 
+func TestDeepHealthHealthy(t *testing.T) {
+	res := httptest.NewRecorder()
+	NewHandler(fakeRepository{}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/health/deep", nil))
+
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
+	}
+	if got := res.Header().Get("Content-Type"); got != "application/json" {
+		t.Fatalf("content type = %q, want application/json", got)
+	}
+	var body struct {
+		Status   string `json:"status"`
+		Uptime   string `json:"uptime"`
+		Services struct {
+			MongoDB bool `json:"mongodb"`
+		} `json:"services"`
+		Memory struct {
+			RSS       string `json:"rss"`
+			HeapUsed  string `json:"heapUsed"`
+			HeapTotal string `json:"heapTotal"`
+		} `json:"memory"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Status != "healthy" || !body.Services.MongoDB {
+		t.Fatalf("unexpected health body: %+v", body)
+	}
+	if !strings.HasSuffix(body.Uptime, " minutes") || !strings.HasSuffix(body.Memory.RSS, "MB") || !strings.HasSuffix(body.Memory.HeapUsed, "MB") || !strings.HasSuffix(body.Memory.HeapTotal, "MB") {
+		t.Fatalf("unexpected health metrics: %+v", body)
+	}
+}
+
+func TestDeepHealthDegradedWhenMongoUnavailable(t *testing.T) {
+	res := httptest.NewRecorder()
+	NewHandler(fakeRepository{readyErr: errors.New("mongo down")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/health/deep", nil))
+
+	if res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusServiceUnavailable)
+	}
+	var body struct {
+		Status   string `json:"status"`
+		Services struct {
+			MongoDB bool `json:"mongodb"`
+		} `json:"services"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Status != "degraded" || body.Services.MongoDB {
+		t.Fatalf("unexpected degraded health body: %+v", body)
+	}
+}
+
 func TestRestaurantByID(t *testing.T) {
 	id := bson.NewObjectID()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/"+id.Hex(), nil)
@@ -56,6 +121,71 @@ func TestRestaurantByID(t *testing.T) {
 	}
 	if res.Header().Get("ETag") == "" {
 		t.Fatal("missing ETag")
+	}
+}
+
+func TestRestaurantList(t *testing.T) {
+	id := bson.NewObjectID()
+	h := NewHandler(fakeRepository{items: []restaurant.Restaurant{{ID: id, RestaurantName: "Verde"}}})
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
+	}
+	if got := res.Header().Get("Content-Type"); got != "application/json" {
+		t.Fatalf("content type = %q, want application/json", got)
+	}
+	var body struct {
+		Success bool                    `json:"success"`
+		Message string                  `json:"message"`
+		Data    []restaurant.Restaurant `json:"data"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !body.Success || body.Message != "Restaurants fetched successfully" || len(body.Data) != 1 || body.Data[0].ID != id {
+		t.Fatalf("unexpected list response: %+v", body)
+	}
+}
+
+func TestRestaurantListDependencyFailure(t *testing.T) {
+	h := NewHandler(fakeRepository{listErr: errors.New("mongo down")})
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants", nil))
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusNotFound)
+	}
+}
+
+func TestRestaurantListEmptyReturnsArray(t *testing.T) {
+	res := httptest.NewRecorder()
+	NewHandler(fakeRepository{items: []restaurant.Restaurant{}}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants", nil))
+	var body struct {
+		Data []restaurant.Restaurant `json:"data"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if body.Data == nil {
+		t.Fatal("data must be an empty array, not null")
+	}
+}
+
+func TestRestaurantListRejectsInvalidQuery(t *testing.T) {
+	h := NewHandler(fakeRepository{items: []restaurant.Restaurant{}})
+	for _, path := range []string{
+		"/api/v1/restaurants?latitude=19.4",
+		"/api/v1/restaurants?latitude=91&longitude=-99",
+		"/api/v1/restaurants?radius=0",
+		"/api/v1/restaurants?radius=",
+		"/api/v1/restaurants?limit=101",
+		"/api/v1/restaurants?limit=10&limit=20",
+	} {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
+		if res.Code != http.StatusBadRequest {
+			t.Errorf("%s status = %d, want %d", path, res.Code, http.StatusBadRequest)
+		}
 	}
 }
 

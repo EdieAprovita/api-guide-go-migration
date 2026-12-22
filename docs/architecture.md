@@ -5,6 +5,18 @@ piloto para evitar trasladar las dos claves de caché inconsistentes de Node.
 `net/http` recibe la petición, valida el ObjectId, el repositorio consulta la
 colección `restaurants` y el handler serializa el envelope público.
 
+## Cliente Mongo y ownership
+
+`cmd/api` crea un único `*mongo.Client` mediante `internal/mongodb.NewClient` y
+lo inyecta en los diez repositorios. Los repositorios sólo crean handles de
+colección; no crean ni cierran pools. Durante shutdown se cierra primero HTTP y
+después se ejecuta un único `Disconnect` del cliente compartido. Readiness hace
+`Ping` usando ese mismo cliente.
+
+Los constructores basados en URI permanecen únicamente como compatibilidad
+legacy y están marcados `Deprecated`; código nuevo debe usar
+`NewMongoRepositoryWithClient`.
+
 ## Límites
 
 - `cmd/api`: composición, señales y ciclo de vida.

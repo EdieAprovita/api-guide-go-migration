@@ -1,0 +1,27 @@
+[
+  {
+    "name": "list",
+    "path": "/api/v1/restaurants",
+    "expectedStatus": 200
+  },
+  {
+    "name": "valid_geospatial_query",
+    "path": "/api/v1/restaurants?latitude=19.4&longitude=-99.1&radius=5000&page=1&limit=10",
+    "expectedStatus": 200
+  },
+  {
+    "name": "incomplete_coordinates",
+    "path": "/api/v1/restaurants?latitude=19.4",
+    "expectedStatus": 400
+  },
+  {
+    "name": "invalid_radius",
+    "path": "/api/v1/restaurants?radius=0",
+    "expectedStatus": 400
+  },
+  {
+    "name": "unknown_query",
+    "path": "/api/v1/restaurants?unexpected=true",
+    "expectedStatus": 400
+  }
+]

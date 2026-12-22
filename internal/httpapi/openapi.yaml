@@ -1,0 +1,4529 @@
+openapi: 3.0.0
+info:
+  title: API Guide Go Migration
+  description: Contract inherited from the Express API while the Go service migrates incrementally
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@apiguide.com
+servers:
+- url: /api/v1
+  description: Current service host
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token for authentication
+  schemas:
+    # Common Types
+    GeoJSONPoint:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [ Point ]
+          example: "Point"
+        coordinates:
+          type: array
+          items:
+            type: number
+          minItems: 2
+          maxItems: 2
+          example: [ 40.7128, -74.006 ]
+
+    Contact:
+      type: object
+      properties:
+        phone:
+          type: string
+          example: "+1234567890"
+        email:
+          type: string
+          format: email
+          example: "contact@example.com"
+        facebook:
+          type: string
+          example: "facebook.com/example"
+        instagram:
+          type: string
+          example: "instagram.com/example"
+
+    BusinessHours:
+      type: object
+      properties:
+        dayOfWeek:
+          type: string
+          example: "Monday"
+        openTime:
+          type: string
+          example: "09:00"
+        closeTime:
+          type: string
+          example: "17:00"
+
+    Animal:
+      type: object
+      properties:
+        animalName:
+          type: string
+          example: "Leo"
+        specie:
+          type: string
+          example: "Lion"
+        age:
+          type: number
+          example: 5
+        gender:
+          type: string
+          enum: [ male, female ]
+          example: "male"
+        habitat:
+          type: string
+          example: "Savanna"
+        diet:
+          type: array
+          items:
+            type: string
+          example: [ "meat", "bones" ]
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/animal.jpg"
+        vaccines:
+          type: array
+          items:
+            type: string
+          example: [ "Rabies", "Distemper" ]
+        lastVaccine:
+          type: string
+          format: date
+          example: "2024-01-15"
+
+    Experience:
+      type: object
+      properties:
+        title:
+          type: string
+          example: "Software Developer"
+        company:
+          type: string
+          example: "Tech Corp"
+        location:
+          type: string
+          example: "New York, NY"
+        from:
+          type: string
+          format: date
+          example: "2020-01-01"
+        to:
+          type: string
+          format: date
+          example: "2023-12-31"
+        current:
+          type: boolean
+          example: false
+        description:
+          type: string
+          example: "Developed web applications using React and Node.js"
+
+    Education:
+      type: object
+      properties:
+        school:
+          type: string
+          example: "University of Technology"
+        degree:
+          type: string
+          example: "Bachelor of Science"
+        fieldOfStudy:
+          type: string
+          example: "Computer Science"
+        from:
+          type: string
+          format: date
+          example: "2016-09-01"
+        to:
+          type: string
+          format: date
+          example: "2020-05-15"
+        current:
+          type: boolean
+          example: false
+        description:
+          type: string
+          example: "Focused on software engineering and web development"
+
+    Social:
+      type: object
+      properties:
+        youtube:
+          type: string
+          example: "youtube.com/@example"
+        facebook:
+          type: string
+          example: "facebook.com/example"
+        twitter:
+          type: string
+          example: "twitter.com/example"
+        instagram:
+          type: string
+          example: "instagram.com/example"
+        linkedin:
+          type: string
+          example: "linkedin.com/in/example"
+
+    Skill:
+      type: object
+      properties:
+        skill:
+          type: string
+          example: "JavaScript"
+        company:
+          type: string
+          example: "Tech Corp"
+        location:
+          type: string
+          example: "New York, NY"
+        from:
+          type: string
+          format: date
+          example: "2020-01-01"
+        to:
+          type: string
+          format: date
+          example: "2023-12-31"
+        current:
+          type: boolean
+          example: false
+        description:
+          type: string
+          example: "Advanced JavaScript development"
+
+    Like:
+      type: object
+      properties:
+        username:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+
+    Comment:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "comment123"
+        username:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        text:
+          type: string
+          example: "Great post!"
+        name:
+          type: string
+          example: "John Doe"
+        avatar:
+          type: string
+          format: uri
+          example: "https://example.com/avatar.jpg"
+        date:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+
+    # Main Models
+    User:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        username:
+          type: string
+          example: "testuser"
+        email:
+          type: string
+          format: email
+          example: "test@example.com"
+        role:
+          type: string
+          enum: [ user, professional, admin ]
+          default: user
+        isAdmin:
+          type: boolean
+          example: false
+        isActive:
+          type: boolean
+          example: true
+        isDeleted:
+          type: boolean
+          example: false
+        photo:
+          type: string
+          format: uri
+          example: "https://example.com/photo.jpg"
+        firstName:
+          type: string
+          example: "John"
+        lastName:
+          type: string
+          example: "Doe"
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Business:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c124"
+        namePlace:
+          type: string
+          example: "Tech Solutions Inc"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        address:
+          type: string
+          example: "123 Business St, New York, NY"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/business.jpg"
+        contact:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        budget:
+          type: number
+          example: 50000
+        typeBusiness:
+          type: string
+          example: "technology"
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessHours'
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Restaurant:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c126"
+        restaurantName:
+          type: string
+          example: "El Buen Sabor"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        typePlace:
+          type: string
+          example: "restaurant"
+        address:
+          type: string
+          example: "123 Main St, New York, NY"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/restaurant.jpg"
+        budget:
+          type: string
+          enum: [ low, medium, high ]
+          example: "medium"
+        contact:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        cuisine:
+          type: array
+          items:
+            type: string
+          example: [ "Mexican", "Latin American" ]
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Doctor:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c127"
+        doctorName:
+          type: string
+          example: "Dr. Smith"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        address:
+          type: string
+          example: "456 Medical St, New York, NY"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/doctor.jpg"
+        specialty:
+          type: string
+          example: "Cardiology"
+        contact:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Market:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c128"
+        marketName:
+          type: string
+          example: "Central Market"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        address:
+          type: string
+          example: "789 Market St, New York, NY"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/market.jpg"
+        typeMarket:
+          type: string
+          enum: [ supermarket, "convenience store", "grocery store" ]
+          example: "supermarket"
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Recipe:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c129"
+        title:
+          type: string
+          example: "Delicious Tacos"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        description:
+          type: string
+          example: "Authentic Mexican tacos recipe"
+        instructions:
+          type: string
+          example: "1. Prepare the meat... 2. Cook the tortillas..."
+        ingredients:
+          type: array
+          items:
+            type: string
+          example: [ "tortillas", "beef", "onions", "cilantro" ]
+        typeDish:
+          type: string
+          example: "main course"
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/recipe.jpg"
+        cookingTime:
+          type: number
+          example: 30
+        difficulty:
+          type: string
+          example: "medium"
+        budget:
+          type: string
+          example: "low"
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Post:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c130"
+        username:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        text:
+          type: string
+          example: "This is my post content"
+        name:
+          type: string
+          example: "John Doe"
+        avatar:
+          type: string
+          format: uri
+          example: "https://example.com/avatar.jpg"
+        likes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Like'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        date:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Sanctuary:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c131"
+        sanctuaryName:
+          type: string
+          example: "Wildlife Sanctuary"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        address:
+          type: string
+          example: "321 Nature St, New York, NY"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        image:
+          type: string
+          format: uri
+          example: "https://example.com/sanctuary.jpg"
+        typeofSanctuary:
+          type: string
+          example: "wildlife"
+        animals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Animal'
+        capacity:
+          type: number
+          example: 100
+        caretakers:
+          type: array
+          items:
+            type: string
+          example: [ "John Smith", "Jane Doe" ]
+        contact:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Profession:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c132"
+        professionName:
+          type: string
+          example: "Software Developer"
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        address:
+          type: string
+          example: "654 Professional St, New York, NY"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        specialty:
+          type: string
+          example: "Web Development"
+        contact:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    ProfessionalProfile:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c133"
+        user:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        contact:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        experience:
+          type: array
+          items:
+            $ref: '#/components/schemas/Experience'
+        education:
+          type: array
+          items:
+            $ref: '#/components/schemas/Education'
+        social:
+          type: array
+          items:
+            $ref: '#/components/schemas/Social'
+        date:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        reviews:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c125" ]
+        rating:
+          type: number
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        numReviews:
+          type: number
+          example: 25
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    Review:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c125"
+        entityType:
+          type: string
+          description: Polymorphic target type for this review
+          enum: [ Restaurant, Recipe, Market, Business, Doctor ]
+          example: "Restaurant"
+        entity:
+          type: string
+          description: ObjectId of the reviewed entity, paired with entityType
+          example: "60c72b2f9b1d8b0015b3c126"
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+          example: 5
+        title:
+          type: string
+          minLength: 5
+          maxLength: 100
+          example: "Excelente comida"
+        content:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          example: "La mejor comida mexicana que he probado"
+        visitDate:
+          type: string
+          format: date
+          example: "2024-01-15"
+        recommendedDishes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          example: [ "Tacos al pastor", "Guacamole" ]
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+          example: [ "auténtico", "familiar" ]
+        author:
+          type: string
+          example: "60c72b2f9b1d8b0015b3c123"
+        restaurant:
+          type: string
+          description: DEPRECATED - use entityType + entity instead
+          deprecated: true
+          example: "60c72b2f9b1d8b0015b3c126"
+        helpfulCount:
+          type: number
+          example: 10
+        helpfulVotes:
+          type: array
+          items:
+            type: string
+          example: [ "60c72b2f9b1d8b0015b3c123" ]
+        timestamps:
+          type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    ReviewRequest:
+      type: object
+      description: Schema for creating reviews via entity-specific endpoints
+      required:
+      - rating
+      - title
+      - content
+      properties:
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+          example: 5
+          description: Rating from 1 to 5 stars
+        title:
+          type: string
+          minLength: 5
+          maxLength: 100
+          example: "Excelente lugar"
+          description: Review title
+        content:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          example: "Una experiencia increíble, muy recomendado"
+          description: Review content
+        visitDate:
+          type: string
+          format: date
+          example: "2024-01-15"
+          description: Date of visit (optional)
+        recommendedDishes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          example: [ "Tacos al pastor", "Guacamole" ]
+          description: Recommended dishes/items (optional)
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+          example: [ "auténtico", "familiar" ]
+          description: Review tags (optional)
+      additionalProperties: false
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Error message"
+        error:
+          type: string
+          example: "ValidationError"
+security:
+- bearerAuth: []
+tags:
+- name: Authentication
+- name: Users
+- name: Businesses
+- name: Restaurants
+- name: Doctors
+- name: Markets
+- name: Recipes
+- name: Posts
+- name: Sanctuaries
+- name: Professions
+- name: Professional Profiles
+- name: Reviews
+- name: Cache Management
+- name: Health Checks
+paths:
+  # ========================================
+  # Authentication Endpoints
+  # ========================================
+  /users/register:
+    post:
+      tags:
+      - Authentication
+      summary: Register User
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                name: John Doe
+                email: john@example.com
+                password: password123
+                role: user
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /users/login:
+    post:
+      tags:
+      - Authentication
+      summary: Login User
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                email: john@example.com
+                password: password123
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /users/forgot-password:
+    post:
+      tags:
+      - Authentication
+      summary: Forgot Password
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                email: john@example.com
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /users/reset-password:
+    put:
+      tags:
+      - Authentication
+      summary: Reset Password
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                token: reset-token-here
+                newPassword: newpassword123
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /users/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Logout
+      requestBody:
+        content: {}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+
+  /auth/refresh-token:
+    post:
+      tags:
+      - Authentication
+      summary: Refresh Access Token
+      description: Refresh an expired access token using a refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - refreshToken
+              properties:
+                refreshToken:
+                  type: string
+                  example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      refreshToken:
+                        type: string
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Logout and Blacklist Token
+      description: Logout user and blacklist the current token
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/revoke-all-tokens:
+    post:
+      tags:
+      - Authentication
+      summary: Revoke All User Tokens
+      description: Revoke all tokens and logout from all devices
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: All tokens revoked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "All tokens revoked successfully"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ========================================
+  # User Management Endpoints
+  # ========================================
+  /users:
+    get:
+      tags:
+      - Users
+      summary: Get All Users
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /users/profile:
+    get:
+      tags:
+      - Users
+      summary: Get Current User Profile
+      description: Get the profile of the currently authenticated user
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Users
+      summary: Update Current User Profile
+      description: Update the profile of the currently authenticated user
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  example: "updatedusername"
+                email:
+                  type: string
+                  format: email
+                  example: "updated@example.com"
+                firstName:
+                  type: string
+                  example: "John"
+                lastName:
+                  type: string
+                  example: "Doe"
+                photo:
+                  type: string
+                  example: "profile.jpg"
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/User'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/{id}:
+    get:
+      tags:
+      - Users
+      summary: Get User By ID
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: User ID
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/User'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Users
+      summary: Delete User
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: User ID
+      responses:
+        '200':
+          description: User deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "User deleted successfully"
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /users/profile/{id}:
+    put:
+      tags:
+      - Users
+      summary: Update User Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                name: Updated Name
+                email: updated@example.com
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /businesses:
+    get:
+      tags:
+      - Businesses
+      summary: Get All Businesses
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Businesses
+      summary: Create Business
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: My Business
+                address: 123 Main St, City, Country
+                contact:
+                - phone: 1234567890
+                  email: business@example.com
+                  facebook: facebook.com/mybusiness
+                  instagram: instagram.com/mybusiness
+                image: https://example.com/image.jpg
+                hours:
+                - dayOfWeek: Monday
+                  openTime: '09:00'
+                  closeTime: '17:00'
+                typeBusiness: retail
+                budget: 1000
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /businesses/{id}:
+    get:
+      tags:
+      - Businesses
+      summary: Get Business By ID
+      operationId: getBusinessById
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: MongoDB ObjectId of the business
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Business fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Business'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing business ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Business not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading the business
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Businesses
+      summary: Update Business
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Updated Business Name
+                address: 456 Updated St, City, Country
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Businesses
+      summary: Delete Business
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /businesses/{id}/reviews:
+    post:
+      tags:
+      - Businesses
+      summary: Add Review to Business (Standardized)
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 1000
+                name:
+                  type: string
+              required:
+              - rating
+              - comment
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Authorization error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearerAuth: []
+  /businesses/add-review/{id}:
+    post:
+      deprecated: true
+      tags:
+      - Businesses
+      summary: Add Review to Business (Legacy - Use /{id}/reviews)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 5
+                comment: Excellent service!
+                name: John Doe
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /restaurants:
+    get:
+      tags:
+      - Restaurants
+      summary: Get All Restaurants
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Restaurants
+      summary: Create Restaurant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: My Restaurant
+                address: 123 Food St, City, Country
+                contact:
+                - phone: 1234567890
+                  email: restaurant@example.com
+                image: https://example.com/restaurant.jpg
+                hours:
+                - dayOfWeek: Monday
+                  openTime: '11:00'
+                  closeTime: '22:00'
+                cuisine: Italian
+                priceRange: $$
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /restaurants/{id}:
+    get:
+      tags:
+      - Restaurants
+      summary: Get Restaurant By ID
+      operationId: getRestaurantById
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: MongoDB ObjectId of the restaurant
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Restaurant fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Restaurant'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing restaurant ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Restaurant not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading the restaurant
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Restaurants
+      summary: Update Restaurant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Updated Restaurant Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Restaurants
+      summary: Delete Restaurant
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /restaurants/add-review/{id}:
+    post:
+      deprecated: true
+      tags:
+      - Restaurants
+      summary: Add Review to Restaurant (Legacy - Use /{id}/reviews)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 4
+                comment: Great food!
+                name: Jane Doe
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+  /restaurants/top-rated:
+    get:
+      tags:
+      - Restaurants
+      summary: Get Top Rated Restaurants
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+
+  /doctors:
+    get:
+      tags:
+      - Doctors
+      summary: Get All Doctors
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Doctors
+      summary: Create Doctor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Dr. Smith Clinic
+                address: 123 Medical St, City, Country
+                contact:
+                - phone: 1234567890
+                  email: doctor@example.com
+                image: https://example.com/doctor.jpg
+                specialty: Cardiology
+                experience: 10
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /doctors/{id}:
+    get:
+      tags:
+      - Doctors
+      summary: Get Doctor By ID
+      operationId: getDoctorById
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: MongoDB ObjectId of the doctor
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Doctor fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Doctor'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing doctor ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Doctor not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading the doctor
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Doctors
+      summary: Update Doctor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Updated Doctor Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Doctors
+      summary: Delete Doctor
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /doctors/{id}/reviews:
+    post:
+      tags:
+      - Doctors
+      summary: Add Review to Doctor (Standardized)
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 1000
+                name:
+                  type: string
+              required:
+              - rating
+              - comment
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Authorization error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearerAuth: []
+  /doctors/add-review/{id}:
+    post:
+      deprecated: true
+      tags:
+      - Doctors
+      summary: Add Review to Doctor (Legacy - Use /{id}/reviews)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 5
+                comment: Excellent doctor!
+                name: Patient Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /markets:
+    get:
+      tags:
+      - Markets
+      summary: Get All Markets
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Markets
+      summary: Create Market
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Central Market
+                address: 123 Market St, City, Country
+                contact:
+                - phone: 1234567890
+                  email: market@example.com
+                image: https://example.com/market.jpg
+                marketType: farmers
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /markets/{id}:
+    get:
+      tags:
+      - Markets
+      summary: Get Market By ID
+      operationId: getMarketById
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: MongoDB ObjectId of the market
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Market fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Market'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing market ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Market not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading the market
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Markets
+      summary: Update Market
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Updated Market Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Markets
+      summary: Delete Market
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /markets/add-review/{id}:
+    post:
+      tags:
+      - Markets
+      summary: Add Review to Market
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 4
+                comment: Great market!
+                name: Customer Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /recipes:
+    get:
+      tags:
+      - Recipes
+      summary: Get All Recipes
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Recipes
+      summary: Create Recipe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                title: Delicious Recipe
+                description: A wonderful recipe
+                ingredients:
+                - ingredient1
+                - ingredient2
+                instructions:
+                - step1
+                - step2
+                cookingTime: 30
+                difficulty: easy
+                image: https://example.com/recipe.jpg
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /recipes/{id}:
+    get:
+      tags:
+      - Recipes
+      summary: Get Recipe By ID
+      operationId: getRecipeById
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB ObjectId of recipe
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Recipe fetched successfully
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Recipe fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Recipe'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing recipe ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Recipe not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading recipe
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Recipes
+      summary: Update Recipe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                title: Updated Recipe Title
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Recipes
+      summary: Delete Recipe
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /recipes/add-review/{id}:
+    post:
+      tags:
+      - Recipes
+      summary: Add Review to Recipe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 5
+                comment: Amazing recipe!
+                name: Chef Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict - user has already reviewed this recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: User has already reviewed this recipe
+                error: Conflict
+  /posts:
+    get:
+      tags:
+      - Posts
+      summary: Get All Posts
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Posts
+      summary: Create Post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                title: My Post Title
+                content: This is the content of my post
+                image: https://example.com/post-image.jpg
+                tags:
+                - tag1
+                - tag2
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /posts/{id}:
+    get:
+      tags:
+      - Posts
+      summary: Get Post By ID
+      operationId: getPostById
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB ObjectId of post
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Post fetched successfully
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Post fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Post'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing post ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading post
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Posts
+      summary: Update Post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                title: Updated Post Title
+                content: Updated content
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Posts
+      summary: Delete Post
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /posts/like/{id}:
+    post:
+      tags:
+      - Posts
+      summary: Like Post
+      requestBody:
+        content: {}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /posts/unlike/{id}:
+    post:
+      tags:
+      - Posts
+      summary: Unlike Post
+      requestBody:
+        content: {}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /posts/comment/{id}:
+    post:
+      tags:
+      - Posts
+      summary: Add Comment to Post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                text: This is a comment
+                name: Commenter Name
+                avatar: https://example.com/avatar.jpg
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /sanctuaries:
+    get:
+      tags:
+      - Sanctuaries
+      summary: Get All Sanctuaries
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Sanctuaries
+      summary: Create Sanctuary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Wildlife Sanctuary
+                address: 123 Nature St, City, Country
+                contact:
+                - phone: 1234567890
+                  email: sanctuary@example.com
+                image: https://example.com/sanctuary.jpg
+                sanctuaryType: wildlife
+                description: A beautiful wildlife sanctuary
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /sanctuaries/{id}:
+    get:
+      tags:
+      - Sanctuaries
+      summary: Get Sanctuary By ID
+      operationId: getSanctuaryById
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB ObjectId of sanctuary
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: sanctuary fetched successfully
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: sanctuary fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Sanctuary'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing sanctuary ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Sanctuary not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading sanctuary
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Sanctuaries
+      summary: Update Sanctuary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                namePlace: Updated Sanctuary Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Sanctuaries
+      summary: Delete Sanctuary
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /sanctuaries/{id}/reviews:
+    post:
+      tags:
+      - Sanctuaries
+      summary: Add Review to Sanctuary (Standardized)
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 1000
+                name:
+                  type: string
+              required:
+              - rating
+              - comment
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Authorization error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearerAuth: []
+  /sanctuaries/add-review/{id}:
+    post:
+      deprecated: true
+      tags:
+      - Sanctuaries
+      summary: Add Review to Sanctuary (Legacy - Use /{id}/reviews)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 5
+                comment: Beautiful sanctuary!
+                name: Visitor Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /professions:
+    get:
+      tags:
+      - Professions
+      summary: Get All Professions
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Professions
+      summary: Create Profession
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                title: Software Developer
+                description: Develops software applications
+                category: Technology
+                requirements:
+                - Programming skills
+                - Problem solving
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /professions/{id}:
+    get:
+      tags:
+      - Professions
+      summary: Get Profession By ID
+      operationId: getProfessionById
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB ObjectId of profession
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Profession fetched successfully
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Profession fetched successfully
+                  data:
+                    $ref: '#/components/schemas/Profession'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing profession ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Profession not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading profession
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Professions
+      summary: Update Profession
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                title: Updated Profession Title
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Professions
+      summary: Delete Profession
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /professions/{id}/reviews:
+    post:
+      tags:
+      - Professions
+      summary: Add Review to Profession (Standardized)
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 1000
+                name:
+                  type: string
+              required:
+              - rating
+              - comment
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Authorization error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearerAuth: []
+  /professions/add-review/{id}:
+    post:
+      deprecated: true
+      tags:
+      - Professions
+      summary: Add Review to Profession (Legacy - Use /{id}/reviews)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                rating: 4
+                comment: Great profession!
+                name: Reviewer Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /professionalProfile:
+    get:
+      tags:
+      - Professional Profiles
+      summary: Get All Professional Profiles
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    post:
+      tags:
+      - Professional Profiles
+      summary: Create Professional Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                name: John Professional
+                profession: Software Developer
+                experience: 5
+                skills:
+                - JavaScript
+                - TypeScript
+                - Node.js
+                bio: Experienced software developer
+                contact:
+                  email: john@example.com
+                  phone: 1234567890
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+  /professionalProfile/{id}:
+    get:
+      tags:
+      - Professional Profiles
+      summary: Get Professional Profile By ID
+      operationId: getProfessionalProfileById
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB ObjectId of professional profile
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Profession fetched successfully
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Profession fetched successfully
+                  data:
+                    $ref: '#/components/schemas/ProfessionalProfile'
+        '304':
+          description: Not modified when If-None-Match matches ETag
+        '400':
+          description: Invalid or missing professional profile ObjectId
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: Professional profile not found
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Dependency failure while reading professional profile
+          content:
+            application/json:
+              $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags:
+      - Professional Profiles
+      summary: Update Professional Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              example:
+                name: Updated Professional Name
+      parameters:
+      - name: Content-Type
+        in: header
+        schema:
+          type: string
+        example: application/json
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+    delete:
+      tags:
+      - Professional Profiles
+      summary: Delete Professional Profile
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json: {}
+
+  # ========================================
+  # Cache Management Endpoints
+  # ========================================
+  /cache/stats:
+    get:
+      tags:
+      - Cache Management
+      summary: Get cache statistics
+      description: Get cache statistics and performance metrics (admin only)
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Cache stats retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      hits:
+                        type: number
+                        example: 1250
+                      misses:
+                        type: number
+                        example: 150
+                      keys:
+                        type: number
+                        example: 450
+                      hitRate:
+                        type: number
+                        example: 0.893
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cache/health:
+    get:
+      tags:
+      - Cache Management
+      summary: Get cache health status
+      description: Get cache health status (no authentication required)
+      responses:
+        '200':
+          description: Cache health retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        example: "healthy"
+                      connected:
+                        type: boolean
+                        example: true
+
+  /cache/invalidate/{pattern}:
+    delete:
+      tags:
+      - Cache Management
+      summary: Invalidate cache by pattern
+      description: Invalidate cache entries matching a pattern (supports wildcards) - admin only
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: pattern
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Cache pattern to invalidate (supports wildcards like *)
+        example: "restaurants:*"
+      responses:
+        '200':
+          description: Cache invalidated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Cache invalidated successfully"
+                  data:
+                    type: object
+                    properties:
+                      deletedKeys:
+                        type: number
+                        example: 45
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cache/invalidate-tag/{tag}:
+    delete:
+      tags:
+      - Cache Management
+      summary: Invalidate cache by tag
+      description: Invalidate all cache entries with a specific tag - admin only
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: tag
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Cache tag to invalidate
+        example: "restaurants"
+      responses:
+        '200':
+          description: Cache invalidated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Cache tag invalidated successfully"
+                  data:
+                    type: object
+                    properties:
+                      deletedKeys:
+                        type: number
+                        example: 23
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cache/flush:
+    delete:
+      tags:
+      - Cache Management
+      summary: Flush all cache
+      description: Flush all cache entries - admin only (use with caution)
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: All cache flushed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "All cache flushed successfully"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cache/monitor/{action}:
+    post:
+      tags:
+      - Cache Management
+      summary: Start or stop cache monitoring
+      description: Start or stop cache monitoring - admin only
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [start, stop]
+        description: Action to perform (start or stop monitoring)
+        example: "start"
+      responses:
+        '200':
+          description: Cache monitoring action performed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Cache monitoring started"
+                  data:
+                    type: object
+                    properties:
+                      monitoring:
+                        type: boolean
+                        example: true
+        '400':
+          description: Invalid action
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ========================================
+  # Health Check Endpoints
+  # ========================================
+  /health:
+    get:
+      tags:
+      - Health Checks
+      summary: Liveness probe
+      description: Check if the server is alive and responding
+      responses:
+        '200':
+          description: Server is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status:
+                    type: string
+                    example: "ok"
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: "2024-01-15T10:30:00Z"
+                  uptime:
+                    type: number
+                    example: 86400
+                    description: Server uptime in seconds
+
+  /health/ready:
+    get:
+      tags:
+      - Health Checks
+      summary: Readiness probe
+      description: Check if the server is ready to accept requests (includes dependency checks)
+      responses:
+        '200':
+          description: Server is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status:
+                    type: string
+                    example: "ready"
+                  checks:
+                    type: object
+                    properties:
+                      mongodb:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            example: "connected"
+                          responseTime:
+                            type: number
+                            example: 5
+                      cache:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            example: "connected"
+                          responseTime:
+                            type: number
+                            example: 2
+        '503':
+          description: Server is not ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  status:
+                    type: string
+                    example: "not ready"
+                  checks:
+                    type: object
+
+  /health/deep:
+    get:
+      tags:
+      - Health Checks
+      summary: Deep health check
+      description: Comprehensive health check including MongoDB, Redis, memory metrics, and system resources
+      responses:
+        '200':
+          description: Detailed health information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status:
+                    type: string
+                    example: "healthy"
+                  timestamp:
+                    type: string
+                    format: date-time
+                  uptime:
+                    type: number
+                    example: 86400
+                  checks:
+                    type: object
+                    properties:
+                      mongodb:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            example: "connected"
+                          responseTime:
+                            type: number
+                            example: 5
+                          collections:
+                            type: number
+                            example: 12
+                      cache:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            example: "connected"
+                          responseTime:
+                            type: number
+                            example: 2
+                          keys:
+                            type: number
+                            example: 450
+                          memory:
+                            type: string
+                            example: "12.5MB"
+                  memory:
+                    type: object
+                    properties:
+                      heapUsed:
+                        type: string
+                        example: "45.2MB"
+                      heapTotal:
+                        type: string
+                        example: "78.5MB"
+                      rss:
+                        type: string
+                        example: "125.8MB"
+                      external:
+                        type: string
+                        example: "2.1MB"
+                  system:
+                    type: object
+                    properties:
+                      platform:
+                        type: string
+                        example: "linux"
+                      nodeVersion:
+                        type: string
+                        example: "v20.11.0"
+                      cpuUsage:
+                        type: object
+        '503':
+          description: System unhealthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  status:
+                    type: string
+                    example: "unhealthy"
+                  checks:
+                    type: object
+
+  # ========================================
+  # Review Endpoints
+  # ========================================
+  /reviews/{id}:
+    get:
+      tags:
+      - Reviews
+      summary: Get review by ID
+      operationId: getReviewById
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Review ID
+      responses:
+        '200':
+          description: Review retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      '304':
+        description: Not modified when If-None-Match matches ETag
+      '400':
+        description: Invalid review ObjectId
+        content:
+          application/json:
+            $ref: '#/components/responses/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Reviews
+      summary: Update review
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Review ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+            example:
+              rating: 4
+              title: "Actualizada reseña"
+              content: "Contenido actualizado de la reseña"
+              visitDate: "2024-01-20"
+              recommendedDishes: [ "Plato actualizado" ]
+              tags: [ "actualizado" ]
+      responses:
+        '200':
+          description: Review updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: You can only modify your own reviews
+                error: Forbidden
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Reviews
+      summary: Delete review
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Review ID
+      responses:
+        '200':
+          description: Review deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Review deleted successfully
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid review ID format
+                error: BadRequest
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: You can only modify your own reviews
+                error: Forbidden
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /reviews/{id}/helpful:
+    post:
+      tags:
+      - Reviews
+      summary: Mark review as helpful
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Review ID
+      responses:
+        '200':
+          description: Helpful vote recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid review ID format
+                error: BadRequest
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+        '409':
+          description: Conflict - user has already voted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: User has already voted
+                error: Conflict
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Reviews
+      summary: Remove helpful vote
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Review ID
+      responses:
+        '200':
+          description: Helpful vote removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid review ID format
+                error: BadRequest
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /markets/{id}/reviews:
+    get:
+      tags:
+      - Markets
+      summary: Get reviews for a market
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Market ID
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        example: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+        example: 10
+      - name: rating
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+        example: 5
+      - name: sort
+        in: query
+        schema:
+          type: string
+        example: -createdAt
+      responses:
+        '200':
+          description: Reviews fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  pagination:
+                    type: object
+                    properties:
+                      currentPage:
+                        type: integer
+                      totalPages:
+                        type: integer
+                      totalItems:
+                        type: integer
+                      itemsPerPage:
+                        type: integer
+                      hasNext:
+                        type: boolean
+                  hasPrevious:
+                    type: boolean
+              example:
+                success: true
+                data:
+                - _id: "66cf0000000000000000a1"
+                  entityType: "Market"
+                  entity: "66cf0000000000000000m1"
+                  rating: 5
+                  title: "Excelente mercado"
+                  content: "Productos frescos y buenos precios"
+                  visitDate: "2024-01-15"
+                  recommendedDishes: []
+                  tags: [ "orgánico" ]
+                  author: "66cf0000000000000000u1"
+                  helpfulCount: 2
+                  helpfulVotes: [ "66cf0000000000000000u2" ]
+                  timestamps:
+                    createdAt: "2024-01-20T10:00:00Z"
+                    updatedAt: "2024-01-20T10:00:00Z"
+                pagination:
+                  currentPage: 1
+                  totalPages: 1
+                  totalItems: 1
+                  itemsPerPage: 10
+                  hasNext: false
+                  hasPrevious: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid ID format
+                error: BadRequest
+        '404':
+          description: Market not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Market not found
+                error: NotFound
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Markets
+      summary: Create review for a market
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Market ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rating
+              - title
+              - content
+              properties:
+                rating:
+                  type: number
+                  minimum: 1
+                  maximum: 5
+                  example: 5
+                title:
+                  type: string
+                  minLength: 5
+                  maxLength: 100
+                  example: "Excelente mercado"
+                content:
+                  type: string
+                  minLength: 10
+                  maxLength: 1000
+                  example: "Gran variedad de productos orgánicos y precios justos"
+                visitDate:
+                  type: string
+                  format: date
+                  example: "2024-01-15"
+                recommendedDishes:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 50
+                  example: [ "Frutas orgánicas", "Verduras frescas" ]
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 30
+                  example: [ "orgánico", "fresco", "local" ]
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Review added successfully"
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Market not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: User has already reviewed this market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /markets/{id}/reviews/stats:
+    get:
+      tags:
+      - Markets
+      summary: Get review statistics for a market
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Market ID
+      responses:
+        '200':
+          description: Review stats fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      totalReviews:
+                        type: integer
+                      averageRating:
+                        type: number
+                      ratingDistribution:
+                        type: object
+                        properties:
+                          '1': { type: integer }
+                          '2': { type: integer }
+                          '3': { type: integer }
+                          '4': { type: integer }
+                          '5': { type: integer }
+              example:
+                success: true
+                data:
+                  totalReviews: 12
+                  averageRating: 4.25
+                  ratingDistribution:
+                    '1': 1
+                    '2': 0
+                    '3': 2
+                    '4': 3
+                    '5': 6
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid ID format
+                error: BadRequest
+        '404':
+          description: Market not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Market not found
+                error: NotFound
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /recipes/{id}/reviews:
+    get:
+      tags:
+      - Recipes
+      summary: Get reviews for a recipe
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Recipe ID
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        example: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+        example: 10
+      - name: rating
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+        example: 5
+      - name: sort
+        in: query
+        schema:
+          type: string
+        example: -createdAt
+      responses:
+        '200':
+          description: Reviews fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  pagination:
+                    type: object
+                    properties:
+                      currentPage:
+                        type: integer
+                      totalPages:
+                        type: integer
+                      totalItems:
+                        type: integer
+                      itemsPerPage:
+                        type: integer
+                      hasNext:
+                        type: boolean
+                  hasPrevious:
+                    type: boolean
+              example:
+                success: true
+                data:
+                - _id: "66cf0000000000000000b1"
+                  entityType: "Recipe"
+                  entity: "66cf0000000000000000r1"
+                  rating: 4
+                  title: "Rica receta"
+                  content: "Sencilla y deliciosa"
+                  visitDate: "2024-02-01"
+                  recommendedDishes: []
+                  tags: [ "rápida" ]
+                  author: "66cf0000000000000000u1"
+                  helpfulCount: 0
+                  helpfulVotes: []
+                  timestamps:
+                    createdAt: "2024-02-02T12:00:00Z"
+                    updatedAt: "2024-02-02T12:00:00Z"
+                pagination:
+                  currentPage: 1
+                  totalPages: 3
+                  totalItems: 25
+                  itemsPerPage: 10
+                  hasNext: true
+                  hasPrevious: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid ID format
+                error: BadRequest
+        '404':
+          description: Recipe not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Recipe not found
+                error: NotFound
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Recipes
+      summary: Create review for a recipe
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Recipe ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rating
+              - title
+              - content
+              properties:
+                rating:
+                  type: number
+                  minimum: 1
+                  maximum: 5
+                  example: 5
+                title:
+                  type: string
+                  minLength: 5
+                  maxLength: 100
+                  example: "Receta increíble"
+                content:
+                  type: string
+                  minLength: 10
+                  maxLength: 1000
+                  example: "Esta receta es fácil de seguir y muy deliciosa"
+                visitDate:
+                  type: string
+                  format: date
+                  example: "2024-01-15"
+                recommendedDishes:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 50
+                  example: [ "Pasta", "Ensalada" ]
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 30
+                  example: [ "fácil", "delicioso" ]
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Review added successfully"
+                  data:
+                    $ref: '#/components/schemas/Review'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Recipe not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: User has already reviewed this recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /recipes/{id}/reviews/stats:
+    get:
+      tags:
+      - Recipes
+      summary: Get review statistics for a recipe
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Recipe ID
+      responses:
+        '200':
+          description: Review stats fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      totalReviews:
+                        type: integer
+                      averageRating:
+                        type: number
+                      ratingDistribution:
+                        type: object
+                        properties:
+                          '1': { type: integer }
+                          '2': { type: integer }
+                          '3': { type: integer }
+                          '4': { type: integer }
+                          '5': { type: integer }
+              example:
+                success: true
+                data:
+                  totalReviews: 25
+                  averageRating: 4.1
+                  ratingDistribution:
+                    '1': 2
+                    '2': 1
+                    '3': 5
+                    '4': 7
+                    '5': 10
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid ID format
+                error: BadRequest
+        '404':
+          description: Recipe not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Recipe not found
+                error: NotFound
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /restaurants/{restaurantId}/reviews:
+    post:
+      tags:
+      - Restaurants
+      summary: Create review for a restaurant
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: restaurantId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Restaurant ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+            example:
+              rating: 5
+              title: "Espectacular"
+              content: "Servicio y comida de primera"
+              visitDate: "2024-03-10"
+              recommendedDishes: [ "Tacos al pastor" ]
+              tags: [ "auténtico", "excelente" ]
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Review'
+              example:
+                success: true
+                data:
+                  _id: "66cf0000000000000000c1"
+                  entityType: "Restaurant"
+                  entity: "66cf0000000000000000e1"
+                  rating: 5
+                  title: "Espectacular"
+                  content: "Servicio y comida de primera"
+                  author: "66cf0000000000000000u3"
+                  helpfulCount: 0
+                  helpfulVotes: []
+                  timestamps:
+                    createdAt: "2024-03-10T09:00:00Z"
+                    updatedAt: "2024-03-10T09:00:00Z"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Authentication required
+                error: Unauthorized
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - Restaurants
+      summary: Get reviews for a restaurant
+      parameters:
+      - name: restaurantId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Restaurant ID
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        example: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+        example: 10
+      - name: rating
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+        example: 5
+      - name: sort
+        in: query
+        schema:
+          type: string
+        example: -createdAt
+      responses:
+        '200':
+          description: Reviews fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  pagination:
+                    type: object
+                    properties:
+                      currentPage:
+                        type: integer
+                      totalPages:
+                        type: integer
+                      totalItems:
+                        type: integer
+                      itemsPerPage:
+                        type: integer
+                      hasNext:
+                        type: boolean
+                      hasPrevious:
+                        type: boolean
+              example:
+                success: true
+                data:
+                - _id: "66cf0000000000000000c1"
+                  entityType: "Restaurant"
+                  entity: "66cf0000000000000000e1"
+                  rating: 5
+                  title: "Espectacular"
+                  content: "Servicio y comida de primera"
+                  author: "66cf0000000000000000u3"
+                  helpfulCount: 0
+                  helpfulVotes: []
+                  timestamps:
+                    createdAt: "2024-03-10T09:00:00Z"
+                    updatedAt: "2024-03-10T09:00:00Z"
+                pagination:
+                  currentPage: 1
+                  totalPages: 5
+                  totalItems: 45
+                  itemsPerPage: 10
+                  hasNext: true
+                  hasPrevious: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid ID format
+                error: BadRequest
+        '404':
+          description: Restaurant not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Restaurant not found
+                error: NotFound
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /restaurants/{restaurantId}/reviews/stats:
+    get:
+      tags:
+      - Restaurants
+      summary: Get review statistics for a restaurant
+      parameters:
+      - name: restaurantId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Restaurant ID
+      responses:
+        '200':
+          description: Review stats fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      totalReviews:
+                        type: integer
+                      averageRating:
+                        type: number
+                      ratingDistribution:
+                        type: object
+                        properties:
+                          '1': { type: integer }
+                          '2': { type: integer }
+                          '3': { type: integer }
+                          '4': { type: integer }
+                          '5': { type: integer }
+              example:
+                success: true
+                data:
+                  totalReviews: 45
+                  averageRating: 4.4
+                  ratingDistribution:
+                    '1': 3
+                    '2': 2
+                    '3': 6
+                    '4': 12
+                    '5': 22
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Invalid ID format
+                error: BadRequest
+        '404':
+          description: Restaurant not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Restaurant not found
+                error: NotFound
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

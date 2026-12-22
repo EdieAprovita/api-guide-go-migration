@@ -35,3 +35,18 @@ node scripts/contract-compare.mjs "$NODE_BASE_URL" "$GO_BASE_URL" \
 ```
 
 El comparador ya tiene una prueba local con dos servidores HTTP simulados.
+
+El runner `scripts/http-benchmark.mjs` no requiere dependencias adicionales y
+emite JSON con solicitudes, throughput, estados, errores y p50/p95/p99 para
+adjuntarlo como artefacto de staging.
+
+## Evidencia local — 2026-12-04
+
+- El comparador HTTP pasó fuera del sandbox con 1 caso y 0 diferencias:
+  `node --test --test-timeout=10000 scripts/contract-compare.test.mjs`.
+- Línea base Go en caliente contra MongoDB local aislado, 200 solicitudes y
+  concurrencia 10:
+  - ficha de restaurante: `13,296.99 req/s`, p50 `1 ms`, p95 `1 ms`, p99 `2 ms`, 0 errores;
+  - estadísticas de reviews: `13,361.84 req/s`, p50 `1 ms`, p95 `1 ms`, p99 `1 ms`, 0 errores.
+- Esta medición es una referencia de desarrollo en localhost; no sustituye la
+  comparación Node/Go en staging ni carga representativa.

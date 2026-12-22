@@ -1,0 +1,5 @@
+[
+  {"name":"invalid_object_id","path":"/api/v1/restaurants/not-an-object-id/reviews/stats","expectedStatus":400},
+  {"name":"missing_restaurant","path":"/api/v1/restaurants/000000000000000000000002/reviews/stats","expectedStatus":404},
+  {"name":"stats","path":"/api/v1/restaurants/000000000000000000000001/reviews/stats","expectedStatus":200}
+]

@@ -1,0 +1,27 @@
+[
+  {
+    "name": "top_rated",
+    "path": "/api/v1/restaurants/top-rated",
+    "expectedStatus": 200
+  },
+  {
+    "name": "valid_search_query_is_only_validated",
+    "path": "/api/v1/restaurants/top-rated?q=vegan&category=italiana&sortBy=rating&sortOrder=desc&page=1&limit=10",
+    "expectedStatus": 200
+  },
+  {
+    "name": "invalid_sort",
+    "path": "/api/v1/restaurants/top-rated?sortBy=helpful",
+    "expectedStatus": 400
+  },
+  {
+    "name": "invalid_limit",
+    "path": "/api/v1/restaurants/top-rated?limit=101",
+    "expectedStatus": 400
+  },
+  {
+    "name": "dependency_failure",
+    "path": "/api/v1/restaurants/top-rated",
+    "expectedStatus": 404
+  }
+]

@@ -21,6 +21,7 @@ type GeoJSONPoint struct {
 type Restaurant struct {
 	ID             bson.ObjectID   `bson:"_id" json:"_id"`
 	RestaurantName string          `bson:"restaurantName" json:"restaurantName"`
+	Budget         string          `bson:"budget,omitempty" json:"budget,omitempty"`
 	Address        string          `bson:"address" json:"address"`
 	Location       *GeoJSONPoint   `bson:"location,omitempty" json:"location,omitempty"`
 	Author         bson.ObjectID   `bson:"author" json:"author"`

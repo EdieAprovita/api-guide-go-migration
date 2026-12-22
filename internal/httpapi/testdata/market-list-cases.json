@@ -1,0 +1,12 @@
+[
+  {
+    "name": "list_with_trailing_slash",
+    "path": "/api/v1/markets/",
+    "expectedStatus": 200
+  },
+  {
+    "name": "list_without_trailing_slash",
+    "path": "/api/v1/markets",
+    "expectedStatus": 200
+  }
+]

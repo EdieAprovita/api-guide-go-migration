@@ -1,0 +1,6 @@
+[
+  {"name":"invalid_object_id","path":"/api/v1/recipes/not-an-object-id","expectedStatus":404},
+  {"name":"missing_document","path":"/api/v1/recipes/000000000000000000000002","expectedStatus":404},
+  {"name":"found_document","path":"/api/v1/recipes/000000000000000000000001","expectedStatus":200},
+  {"name":"conditional_not_modified","path":"/api/v1/recipes/000000000000000000000001","expectedStatus":304}
+]
