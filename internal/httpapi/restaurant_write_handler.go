@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -125,6 +126,92 @@ func (h *Handler) listRestaurants(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) searchRestaurants(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	query := r.URL.Query()
+	if !validRestaurantSearchQuery(query) {
+		writeError(w, http.StatusBadRequest, "invalid restaurant search query")
+		return
+	}
+	searcher, ok := h.restaurants.(restaurant.Searcher)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "restaurant search is not configured")
+		return
+	}
+	page, limit := 1, 10
+	if query.Has("page") {
+		page, _ = strconv.Atoi(query.Get("page"))
+	}
+	if query.Has("limit") {
+		limit, _ = strconv.Atoi(query.Get("limit"))
+	}
+	var location *restaurant.GeoJSONPoint
+	radiusMeters := 5000.0
+	if query.Has("latitude") {
+		latitude, _ := strconv.ParseFloat(query.Get("latitude"), 64)
+		longitude, _ := strconv.ParseFloat(query.Get("longitude"), 64)
+		location = &restaurant.GeoJSONPoint{Type: "Point", Coordinates: [2]float64{longitude, latitude}}
+		if query.Has("radius") {
+			radiusMeters, _ = strconv.ParseFloat(query.Get("radius"), 64)
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dependencyTimeout)
+	defer cancel()
+	items, total, err := searcher.Search(ctx, restaurant.SearchQuery{Name: strings.TrimSpace(query.Get("q")), Cuisine: strings.TrimSpace(query.Get("cuisine")), Page: page, Limit: limit, Location: location, RadiusMeters: radiusMeters})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Unable to search restaurants")
+		return
+	}
+	pages := 0
+	if total > 0 {
+		pages = (total + limit - 1) / limit
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":    true,
+		"message":    "Restaurants searched successfully",
+		"data":       items,
+		"pagination": map[string]int{"currentPage": page, "itemsPerPage": limit, "totalItems": total, "totalPages": pages},
+	})
+}
+
+func validRestaurantSearchQuery(query url.Values) bool {
+	for key, values := range query {
+		if (key != "q" && key != "cuisine" && key != "page" && key != "limit" && key != "latitude" && key != "longitude" && key != "radius") || len(values) != 1 || strings.TrimSpace(values[0]) == "" {
+			return false
+		}
+	}
+	if strings.TrimSpace(query.Get("q")) == "" && strings.TrimSpace(query.Get("cuisine")) == "" {
+		if !query.Has("latitude") || !query.Has("longitude") {
+			return false
+		}
+	}
+	if value := query.Get("q"); len([]rune(strings.TrimSpace(value))) > 100 {
+		return false
+	}
+	if value := query.Get("cuisine"); len([]rune(strings.TrimSpace(value))) > 50 {
+		return false
+	}
+	if value := query.Get("page"); value != "" && !validInt(value, 1, 100000) {
+		return false
+	}
+	if value := query.Get("limit"); value != "" && !validInt(value, 1, 100) {
+		return false
+	}
+	if query.Has("latitude") != query.Has("longitude") || (query.Has("radius") && !query.Has("latitude")) {
+		return false
+	}
+	if query.Has("latitude") && (!validFloat(query.Get("latitude"), -90, 90) || !validFloat(query.Get("longitude"), -180, 180)) {
+		return false
+	}
+	if query.Has("radius") && !validFloat(query.Get("radius"), 1, 50000) {
+		return false
+	}
+	return true
+}
+
 func validRestaurantListQuery(r *http.Request) bool {
 	query := r.URL.Query()
 	for key := range query {
@@ -138,6 +225,9 @@ func validRestaurantListQuery(r *http.Request) bool {
 	latitude, hasLatitude := query["latitude"]
 	longitude, hasLongitude := query["longitude"]
 	if hasLatitude != hasLongitude {
+		return false
+	}
+	if _, hasRadius := query["radius"]; hasRadius && !hasLatitude {
 		return false
 	}
 	if hasLatitude && (!validFloat(latitude[0], -90, 90) || !validFloat(longitude[0], -180, 180)) {

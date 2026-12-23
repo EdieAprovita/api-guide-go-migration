@@ -100,8 +100,12 @@ func (r *MongoRepository) Create(ctx context.Context, item ProfessionalProfile) 
 	return item, nil
 }
 
-func (r *MongoRepository) Update(ctx context.Context, id string, patch UpdatePatch) (ProfessionalProfile, error) {
+func (r *MongoRepository) Update(ctx context.Context, id, ownerID string, patch UpdatePatch) (ProfessionalProfile, error) {
 	objectID, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return ProfessionalProfile{}, ErrNotFound
+	}
+	ownerObjectID, err := bson.ObjectIDFromHex(ownerID)
 	if err != nil {
 		return ProfessionalProfile{}, ErrNotFound
 	}
@@ -124,7 +128,7 @@ func (r *MongoRepository) Update(ctx context.Context, id string, patch UpdatePat
 	if patch.Date != nil {
 		fields["date"] = *patch.Date
 	}
-	result, err := r.collection.UpdateOne(ctx, bson.M{"_id": objectID}, bson.M{"$set": fields})
+	result, err := r.collection.UpdateOne(ctx, bson.M{"_id": objectID, "user": ownerObjectID}, bson.M{"$set": fields})
 	if err != nil {
 		return ProfessionalProfile{}, err
 	}

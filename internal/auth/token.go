@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -40,15 +41,16 @@ type Service struct {
 }
 
 type Claims struct {
-	UserID    string `json:"userId"`
-	Email     string `json:"email"`
-	Role      string `json:"role"`
-	Issuer    string `json:"iss"`
-	Audience  string `json:"aud"`
-	IssuedAt  int64  `json:"iat"`
-	ExpiresAt int64  `json:"exp"`
-	JTI       string `json:"jti,omitempty"`
-	Type      string `json:"type,omitempty"`
+	UserID         string `json:"userId"`
+	Email          string `json:"email"`
+	Role           string `json:"role"`
+	Issuer         string `json:"iss"`
+	Audience       string `json:"aud"`
+	IssuedAt       int64  `json:"iat"`
+	ExpiresAt      int64  `json:"exp"`
+	JTI            string `json:"jti,omitempty"`
+	Type           string `json:"type,omitempty"`
+	SessionVersion int64  `json:"sessionVersion,omitempty"`
 }
 
 func NewService(config Config, stores ...Store) *Service {
@@ -98,8 +100,29 @@ func (s *Service) IssuePair(ctx context.Context, userID, email, role string) (To
 	if !s.SessionEnabled() {
 		return TokenPair{}, ErrNotConfigured
 	}
+	version, err := s.sessionVersion(ctx, userID)
+	if err != nil {
+		return TokenPair{}, err
+	}
+	pair, err := s.newTokenPair(userID, email, role, version)
+	if err != nil {
+		return TokenPair{}, err
+	}
+	issuer, ok := s.store.(interface {
+		IssueRefresh(context.Context, string, string, string, int64, time.Duration) error
+	})
+	if !ok {
+		return TokenPair{}, ErrNotConfigured
+	}
+	if err := issuer.IssueRefresh(ctx, refreshKey(userID), userRevocationKey(userID), pair.RefreshToken, version, s.RefreshTTL()); err != nil {
+		return TokenPair{}, err
+	}
+	return pair, nil
+}
+
+func (s *Service) newTokenPair(userID, email, role string, version int64) (TokenPair, error) {
 	now := time.Now().Unix()
-	claims := Claims{UserID: userID, Email: email, Role: role, JTI: newJTI(), Issuer: s.config.Issuer, Audience: s.config.Audience, IssuedAt: now, ExpiresAt: time.Now().Add(s.AccessTTL()).Unix()}
+	claims := Claims{UserID: userID, Email: email, Role: role, JTI: newJTI(), Issuer: s.config.Issuer, Audience: s.config.Audience, IssuedAt: now, ExpiresAt: time.Now().Add(s.AccessTTL()).Unix(), SessionVersion: version}
 	access, err := s.sign(claims, s.config.Secret)
 	if err != nil {
 		return TokenPair{}, err
@@ -109,9 +132,6 @@ func (s *Service) IssuePair(ctx context.Context, userID, email, role string) (To
 	refreshClaims.ExpiresAt = time.Now().Add(s.RefreshTTL()).Unix()
 	refresh, err := s.sign(refreshClaims, s.config.RefreshSecret)
 	if err != nil {
-		return TokenPair{}, err
-	}
-	if err := s.store.Set(ctx, refreshKey(userID), refresh, s.RefreshTTL()); err != nil {
 		return TokenPair{}, err
 	}
 	return TokenPair{AccessToken: access, RefreshToken: refresh}, nil
@@ -140,8 +160,8 @@ func (s *Service) VerifyAccess(ctx context.Context, token string) (Claims, error
 	if err != nil || blacklisted {
 		return Claims{}, ErrInvalidToken
 	}
-	revoked, err := s.isPresent(ctx, userRevocationKey(claims.UserID))
-	if err != nil || revoked {
+	version, err := s.sessionVersion(ctx, claims.UserID)
+	if err != nil || claims.SessionVersion != version {
 		return Claims{}, ErrInvalidToken
 	}
 	return claims, nil
@@ -201,17 +221,24 @@ func (s *Service) RefreshTokens(ctx context.Context, token string) (TokenPair, e
 	if err != nil {
 		return TokenPair{}, err
 	}
-	stored, err := s.store.Get(ctx, refreshKey(claims.UserID))
-	if err != nil || stored != token {
+	rotator, ok := s.store.(interface {
+		RotateRefresh(context.Context, string, string, string, string, int64, time.Duration) (bool, error)
+	})
+	if !ok {
+		return TokenPair{}, ErrNotConfigured
+	}
+	next, err := s.newTokenPair(claims.UserID, claims.Email, claims.Role, claims.SessionVersion)
+	if err != nil {
+		return TokenPair{}, err
+	}
+	rotated, err := rotator.RotateRefresh(ctx, refreshKey(claims.UserID), userRevocationKey(claims.UserID), token, next.RefreshToken, claims.SessionVersion, s.RefreshTTL())
+	if err != nil {
+		return TokenPair{}, err
+	}
+	if !rotated {
 		return TokenPair{}, ErrInvalidToken
 	}
-	if err := s.Blacklist(ctx, token); err != nil {
-		return TokenPair{}, err
-	}
-	if err := s.store.Delete(ctx, refreshKey(claims.UserID)); err != nil {
-		return TokenPair{}, err
-	}
-	return s.IssuePair(ctx, claims.UserID, claims.Email, claims.Role)
+	return next, nil
 }
 
 func (s *Service) Blacklist(ctx context.Context, token string) error {
@@ -232,10 +259,31 @@ func (s *Service) RevokeAllUserTokens(ctx context.Context, userID string) error 
 	if !s.SessionEnabled() {
 		return ErrNotConfigured
 	}
-	if err := s.store.Delete(ctx, refreshKey(userID)); err != nil {
-		return err
+	revoker, ok := s.store.(interface {
+		RevokeRefresh(context.Context, string, string) error
+	})
+	if !ok {
+		return ErrNotConfigured
 	}
-	return s.store.Set(ctx, userRevocationKey(userID), "revoked", 24*time.Hour)
+	return revoker.RevokeRefresh(ctx, refreshKey(userID), userRevocationKey(userID))
+}
+
+func (s *Service) sessionVersion(ctx context.Context, userID string) (int64, error) {
+	value, err := s.store.Get(ctx, userRevocationKey(userID))
+	if errors.Is(err, ErrStoreNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if value == "revoked" {
+		return 1, nil
+	}
+	version, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return 0, err
+	}
+	return version, nil
 }
 
 func (s *Service) isPresent(ctx context.Context, key string) (bool, error) {

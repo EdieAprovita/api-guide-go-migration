@@ -3,6 +3,7 @@ package restaurant
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,7 +49,9 @@ func (r *MongoRepository) FindByID(ctx context.Context, id string) (Restaurant, 
 }
 
 func (r *MongoRepository) List(ctx context.Context) ([]Restaurant, error) {
-	cursor, err := r.collection.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}}))
+	pipeline := mongo.Pipeline{{{Key: "$sort", Value: bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}}}}
+	pipeline = append(pipeline, restaurantReviewStatsStages()...)
+	cursor, err := r.collection.Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, err
 	}
@@ -66,6 +69,72 @@ func (r *MongoRepository) List(ctx context.Context) ([]Restaurant, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+func (r *MongoRepository) Search(ctx context.Context, query SearchQuery) ([]Restaurant, int, error) {
+	filter := bson.D{}
+	if query.Name != "" {
+		filter = append(filter, bson.E{Key: "restaurantName", Value: bson.Regex{Pattern: regexp.QuoteMeta(strings.TrimSpace(query.Name)), Options: "i"}})
+	}
+	if query.Cuisine != "" {
+		filter = append(filter, bson.E{Key: "cuisine", Value: bson.Regex{Pattern: "^" + regexp.QuoteMeta(strings.TrimSpace(query.Cuisine)) + "$", Options: "i"}})
+	}
+	if query.Location != nil && query.RadiusMeters > 0 {
+		filter = append(filter, bson.E{Key: "location", Value: bson.M{"$geoWithin": bson.M{"$centerSphere": bson.A{bson.A{query.Location.Coordinates[0], query.Location.Coordinates[1]}, query.RadiusMeters / 6371008.8}}}})
+	}
+	total, err := r.collection.CountDocuments(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: filter}},
+		{{Key: "$sort", Value: bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}}},
+		{{Key: "$skip", Value: int64((query.Page - 1) * query.Limit)}},
+		{{Key: "$limit", Value: int64(query.Limit)}},
+	}
+	pipeline = append(pipeline, restaurantReviewStatsStages()...)
+	cursor, err := r.collection.Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer cursor.Close(ctx)
+	items := make([]Restaurant, 0)
+	if err := cursor.All(ctx, &items); err != nil {
+		return nil, 0, err
+	}
+	return items, int(total), nil
+}
+
+func restaurantReviewStatsStages() mongo.Pipeline {
+	lookupEntity := bson.D{{Key: "$lookup", Value: bson.D{
+		{Key: "from", Value: "reviews"},
+		{Key: "localField", Value: "_id"},
+		{Key: "foreignField", Value: "entity"},
+		{Key: "as", Value: "_entityReviews"},
+	}}}
+	filterEntity := bson.D{{Key: "$set", Value: bson.D{{Key: "_entityReviews", Value: bson.D{{Key: "$filter", Value: bson.D{
+		{Key: "input", Value: "$_entityReviews"},
+		{Key: "as", Value: "review"},
+		{Key: "cond", Value: bson.D{{Key: "$eq", Value: bson.A{"$$review.entityType", "Restaurant"}}}},
+	}}}}}}}
+	lookupLegacy := bson.D{{Key: "$lookup", Value: bson.D{
+		{Key: "from", Value: "reviews"},
+		{Key: "localField", Value: "_id"},
+		{Key: "foreignField", Value: "restaurant"},
+		{Key: "as", Value: "_legacyReviews"},
+	}}}
+	combine := bson.D{{Key: "$set", Value: bson.D{{Key: "_allReviews", Value: bson.D{{Key: "$setUnion", Value: bson.A{"$_entityReviews", "$_legacyReviews"}}}}}}}
+	ratingValues := bson.D{{Key: "$map", Value: bson.D{
+		{Key: "input", Value: "$_allReviews"},
+		{Key: "as", Value: "review"},
+		{Key: "in", Value: "$$review.rating"},
+	}}}
+	setStats := bson.D{{Key: "$set", Value: bson.D{
+		{Key: "rating", Value: bson.D{{Key: "$ifNull", Value: bson.A{bson.D{{Key: "$avg", Value: ratingValues}}, 0}}}},
+		{Key: "numReviews", Value: bson.D{{Key: "$size", Value: "$_allReviews"}}},
+	}}}
+	unset := bson.D{{Key: "$unset", Value: bson.A{"_entityReviews", "_legacyReviews", "_allReviews"}}}
+	return mongo.Pipeline{lookupEntity, filterEntity, lookupLegacy, combine, setStats, unset}
 }
 
 func (r *MongoRepository) Create(ctx context.Context, item Restaurant) (Restaurant, error) {
@@ -172,9 +241,11 @@ func trimCuisine(values []string) []string {
 }
 
 func (r *MongoRepository) EnsureIndexes(ctx context.Context) error {
-	_, err := r.collection.Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys:    bson.D{{Key: "restaurantName", Value: 1}},
-		Options: options.Index().SetUnique(true),
+	_, err := r.collection.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "restaurantName", Value: 1}}, Options: options.Index().SetUnique(true)},
+		{Keys: bson.D{{Key: "location", Value: "2dsphere"}}, Options: options.Index().SetName("location_2dsphere")},
+		{Keys: bson.D{{Key: "location", Value: "2dsphere"}, {Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}, Options: options.Index().SetName("location_2dsphere_createdAt_-1__id_-1")},
+		{Keys: bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}, Options: options.Index().SetName("createdAt_-1__id_-1")},
 	})
 	return err
 }

@@ -19,6 +19,17 @@ type Lister interface {
 	List(context.Context) ([]Restaurant, error)
 }
 
+type SearchQuery struct {
+	Name, Cuisine string
+	Page, Limit   int
+	Location      *GeoJSONPoint
+	RadiusMeters  float64
+}
+
+type Searcher interface {
+	Search(context.Context, SearchQuery) ([]Restaurant, int, error)
+}
+
 type Creator interface {
 	Create(context.Context, Restaurant) (Restaurant, error)
 }

@@ -23,14 +23,21 @@ func NewMongoRepositoryWithClient(client *mongo.Client, database string) *MongoR
 }
 
 func (r *MongoRepository) EnsureIndexes(ctx context.Context) error {
-	_, err := r.collection.Indexes().CreateOne(ctx, mongo.IndexModel{
+	_, err := r.collection.Indexes().CreateMany(ctx, []mongo.IndexModel{{
 		Keys: bson.D{{Key: "author", Value: 1}, {Key: "entityType", Value: 1}, {Key: "entity", Value: 1}},
 		Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.D{
 			{Key: "author", Value: bson.D{{Key: "$exists", Value: true}}},
 			{Key: "entityType", Value: bson.D{{Key: "$exists", Value: true}}},
 			{Key: "entity", Value: bson.D{{Key: "$exists", Value: true}}},
 		}),
-	})
+	}, {
+		Keys: bson.D{{Key: "entity", Value: 1}, {Key: "entityType", Value: 1}},
+	}, {
+		Keys: bson.D{{Key: "restaurant", Value: 1}},
+	}, {
+		Keys:    bson.D{{Key: "entity", Value: 1}, {Key: "entityType", Value: 1}, {Key: "createdAt", Value: -1}},
+		Options: options.Index().SetName("entity_1_entityType_1_createdAt_-1"),
+	}})
 	return err
 }
 

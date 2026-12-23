@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -39,19 +40,38 @@ func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dependencyTimeout)
 	defer cancel()
+	mailer, _ := r.Context().Value(resetMailerContextKey{}).(PasswordResetMailer)
+	if mailer == nil {
+		writeError(w, http.StatusServiceUnavailable, "password recovery email is not configured")
+		return
+	}
 	// Keep account existence private: both existing and unknown addresses return the same response.
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		writeError(w, http.StatusInternalServerError, "Unable to create reset token")
 		return
 	}
-	hash := sha256.Sum256(raw)
-	_, err := store.SetPasswordReset(ctx, strings.ToLower(strings.TrimSpace(input.Email)), hex.EncodeToString(hash[:]), time.Now().UTC().Add(30*time.Minute))
+	token := hex.EncodeToString(raw)
+	hash := sha256.Sum256([]byte(token))
+	email := strings.ToLower(strings.TrimSpace(input.Email))
+	h.resetSessionMu.RLock()
+	matched, err := store.SetPasswordReset(ctx, email, hex.EncodeToString(hash[:]), time.Now().UTC().Add(30*time.Minute))
+	h.resetSessionMu.RUnlock()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Unable to create reset token")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "If the email exists, a reset link has been sent"})
+	if matched {
+		// Keep SMTP latency out of this public endpoint; never log token or recipient.
+		go func() {
+			mailCtx, mailCancel := context.WithTimeout(context.Background(), dependencyTimeout)
+			defer mailCancel()
+			if err := mailer.SendPasswordReset(mailCtx, email, token); err != nil {
+				slog.Error("password recovery email delivery failed")
+			}
+		}()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "If the email exists, password recovery instructions will be sent"})
 }
 
 func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
@@ -73,11 +93,11 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), dependencyTimeout)
 	defer cancel()
 	item, err := store.FindByResetToken(ctx, hex.EncodeToString(hash[:]))
+	if errors.Is(err, user.ErrNotFound) {
+		writeError(w, http.StatusBadRequest, "Invalid or expired token")
+		return
+	}
 	if err != nil {
-		if errors.Is(err, user.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, "Invalid or expired token")
-			return
-		}
 		writeError(w, http.StatusInternalServerError, "Unable to validate reset token")
 		return
 	}
@@ -86,8 +106,34 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Unable to reset password")
 		return
 	}
-	if err := store.UpdatePassword(ctx, item.ID.Hex(), string(passwordHash)); err != nil {
+	h.resetSessionMu.Lock()
+	defer h.resetSessionMu.Unlock()
+	item, err = store.FindByResetToken(ctx, hex.EncodeToString(hash[:]))
+	if errors.Is(err, user.ErrNotFound) {
+		writeError(w, http.StatusBadRequest, "Invalid or expired token")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Unable to validate reset token")
+		return
+	}
+	if h.authService != nil && h.authService.SessionEnabled() {
+		if err := h.authService.RevokeAllUserTokens(ctx, item.ID.Hex()); err != nil {
+			writeError(w, http.StatusServiceUnavailable, "Unable to revoke existing sessions; password was not changed")
+			return
+		}
+	}
+	userID, consumed, err := store.ConsumePasswordReset(ctx, hex.EncodeToString(hash[:]), string(passwordHash))
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Unable to reset password")
+		return
+	}
+	if !consumed {
+		writeError(w, http.StatusBadRequest, "Invalid or expired token")
+		return
+	}
+	if userID != item.ID.Hex() {
+		writeError(w, http.StatusInternalServerError, "Password reset user changed unexpectedly")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Password reset successfully"})

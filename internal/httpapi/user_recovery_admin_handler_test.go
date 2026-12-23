@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,12 +14,39 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/user"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type recoveryAdminRepository struct {
 	users       map[string]user.User
 	resetHash   string
 	resetExpiry time.Time
+}
+
+type captureResetMailer struct {
+	to, token string
+	err       error
+	sent      chan struct{}
+}
+
+type blockingRecoveryRepository struct {
+	*recoveryAdminRepository
+	consumeStarted  chan struct{}
+	continueConsume chan struct{}
+}
+
+func (r *blockingRecoveryRepository) ConsumePasswordReset(ctx context.Context, hash, password string) (string, bool, error) {
+	close(r.consumeStarted)
+	<-r.continueConsume
+	return r.recoveryAdminRepository.ConsumePasswordReset(ctx, hash, password)
+}
+
+func (m *captureResetMailer) SendPasswordReset(_ context.Context, to, token string) error {
+	m.to, m.token = to, token
+	if m.sent != nil {
+		close(m.sent)
+	}
+	return m.err
 }
 
 func (r *recoveryAdminRepository) FindByEmail(_ context.Context, email string) (user.User, error) {
@@ -61,6 +89,18 @@ func (r *recoveryAdminRepository) FindByResetToken(_ context.Context, hash strin
 	}
 	return user.User{}, user.ErrNotFound
 }
+func (r *recoveryAdminRepository) ConsumePasswordReset(_ context.Context, hash, password string) (string, bool, error) {
+	if hash != r.resetHash || time.Now().After(r.resetExpiry) {
+		return "", false, nil
+	}
+	for id, item := range r.users {
+		item.Password = password
+		r.users[id] = item
+		r.resetHash = ""
+		return id, true, nil
+	}
+	return "", false, nil
+}
 func (r *recoveryAdminRepository) UpdatePassword(_ context.Context, id, password string) error {
 	item, ok := r.users[id]
 	if !ok {
@@ -94,21 +134,115 @@ func recoveryHandler(t *testing.T, repo *recoveryAdminRepository, service *auth.
 func TestForgotAndResetPassword(t *testing.T) {
 	id := bson.NewObjectID()
 	repo := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "recover@example.com", IsActive: true}}}
-	service := auth.NewService(auth.Config{Secret: "test-secret"})
-	h := recoveryHandler(t, repo, service)
+	service := auth.NewService(auth.Config{Secret: "test-secret", RefreshSecret: "refresh-secret", Issuer: "issuer", Audience: "audience", AccessTTL: time.Minute}, &handlerTokenStore{values: map[string]string{}})
+	pair, err := service.IssuePair(context.Background(), id.Hex(), "recover@example.com", "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mailer := &captureResetMailer{sent: make(chan struct{})}
+	h := WithPasswordResetMailer(recoveryHandler(t, repo, service), mailer)
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/users/forgot-password", strings.NewReader(`{"email":"recover@example.com"}`)))
 	if res.Code != http.StatusOK || repo.resetHash == "" {
 		t.Fatalf("forgot status=%d hash=%q", res.Code, repo.resetHash)
 	}
-	raw := "KnownResetToken-1234567890"
-	hash := sha256.Sum256([]byte(raw))
-	repo.resetHash = hex.EncodeToString(hash[:])
-	repo.resetExpiry = time.Now().Add(time.Minute)
+	select {
+	case <-mailer.sent:
+	case <-time.After(time.Second):
+		t.Fatal("password reset email was not delivered")
+	}
+	if mailer.to != "recover@example.com" || mailer.token == "" {
+		t.Fatalf("reset email not delivered to expected recipient: %+v", mailer)
+	}
+	raw := mailer.token
 	res = httptest.NewRecorder()
-	h.ServeHTTP(res, httptest.NewRequest(http.MethodPut, "/api/v1/users/reset-password", strings.NewReader(`{"token":"KnownResetToken-1234567890","password":"NewStrong1!"}`)))
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodPut, "/api/v1/users/reset-password", strings.NewReader(`{"token":"`+raw+`","password":"NewStrong1!"}`)))
 	if res.Code != http.StatusOK || repo.users[id.Hex()].Password == "" || repo.resetHash != "" {
 		t.Fatalf("reset status=%d body=%s", res.Code, res.Body.String())
+	}
+	if _, err := service.VerifyAccess(context.Background(), pair.AccessToken); !errors.Is(err, auth.ErrInvalidToken) {
+		t.Fatalf("pre-reset access token error=%v, want revoked", err)
+	}
+	res = httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodPut, "/api/v1/users/reset-password", strings.NewReader(`{"token":"`+raw+`","password":"NewStrong2!"}`)))
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("reused reset token status=%d body=%s, want 400", res.Code, res.Body.String())
+	}
+}
+
+func TestForgotPasswordRequiresLocalMailer(t *testing.T) {
+	id := bson.NewObjectID()
+	repo := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "recover@example.com", IsActive: true}}}
+	h := recoveryHandler(t, repo, nil)
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/users/forgot-password", strings.NewReader(`{"email":"recover@example.com"}`)))
+	if res.Code != http.StatusServiceUnavailable || repo.resetHash != "" {
+		t.Fatalf("forgot status=%d resetHash=%q, want unavailable without storing token", res.Code, repo.resetHash)
+	}
+}
+
+func TestForgotPasswordDoesNotSendForUnknownEmail(t *testing.T) {
+	repo := &recoveryAdminRepository{users: map[string]user.User{}}
+	mailer := &captureResetMailer{}
+	h := WithPasswordResetMailer(recoveryHandler(t, repo, nil), mailer)
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/users/forgot-password", strings.NewReader(`{"email":"unknown@example.com"}`)))
+	if res.Code != http.StatusOK || mailer.to != "" || repo.resetHash != "" {
+		t.Fatalf("status=%d mailer=%+v hash=%q", res.Code, mailer, repo.resetHash)
+	}
+}
+
+func TestResetBlocksLoginUntilPasswordAndSessionResetFinish(t *testing.T) {
+	id := bson.NewObjectID()
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte("OldStrong1!"), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := "ConcurrentResetToken-123456789"
+	hash := sha256.Sum256([]byte(raw))
+	base := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "concurrent@example.com", Password: string(passwordHash), IsActive: true}}, resetHash: hex.EncodeToString(hash[:]), resetExpiry: time.Now().Add(time.Minute)}
+	repo := &blockingRecoveryRepository{recoveryAdminRepository: base, consumeStarted: make(chan struct{}), continueConsume: make(chan struct{})}
+	service := auth.NewService(auth.Config{Secret: "test-secret", RefreshSecret: "refresh-secret", Issuer: "issuer", Audience: "audience", AccessTTL: time.Minute}, &handlerTokenStore{values: map[string]string{}})
+	h := NewHandlerWithCatalogAndReviewAndAuth(fakeRepository{}, nil, nil, nil, nil, nil, nil, nil, nil, nil, repo, service)
+	resetResult := make(chan int, 1)
+	go func() {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest(http.MethodPut, "/api/v1/users/reset-password", strings.NewReader(`{"token":"`+raw+`","password":"NewStrong2!"}`)))
+		resetResult <- res.Code
+	}()
+	<-repo.consumeStarted
+	loginResult := make(chan int, 1)
+	go func() {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/v1/users/login", strings.NewReader(`{"email":"concurrent@example.com","password":"OldStrong1!"}`)))
+		loginResult <- res.Code
+	}()
+	select {
+	case status := <-loginResult:
+		t.Fatalf("login completed during password reset with status %d", status)
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(repo.continueConsume)
+	if status := <-resetResult; status != http.StatusOK {
+		t.Fatalf("reset status=%d", status)
+	}
+	if status := <-loginResult; status != http.StatusUnauthorized {
+		t.Fatalf("old-password login status=%d, want unauthorized", status)
+	}
+}
+
+func TestResetDoesNotChangePasswordWhenSessionRevocationFails(t *testing.T) {
+	id := bson.NewObjectID()
+	raw := "KnownResetToken-1234567890"
+	hash := sha256.Sum256([]byte(raw))
+	repo := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "recover@example.com", IsActive: true}}, resetHash: hex.EncodeToString(hash[:]), resetExpiry: time.Now().Add(time.Minute)}
+	store := &handlerTokenStore{revokeErr: errors.New("redis unavailable")}
+	service := auth.NewService(auth.Config{Secret: "test-secret", RefreshSecret: "refresh-secret", Issuer: "issuer", Audience: "audience", AccessTTL: time.Minute}, store)
+	h := recoveryHandler(t, repo, service)
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, "/api/v1/users/reset-password", strings.NewReader(`{"token":"`+raw+`","password":"NewStrong1!"}`)))
+	if response.Code != http.StatusServiceUnavailable || repo.users[id.Hex()].Password != "" || repo.resetHash == "" {
+		t.Fatalf("status=%d body=%s user=%+v token-preserved=%t", response.Code, response.Body.String(), repo.users[id.Hex()], repo.resetHash != "")
 	}
 }
 

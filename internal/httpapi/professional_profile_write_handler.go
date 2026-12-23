@@ -89,7 +89,8 @@ func (h *Handler) updateProfessionalProfile(w http.ResponseWriter, r *http.Reque
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dependencyTimeout)
 	defer cancel()
-	if _, ok := h.professionalProfileUser(ctx, r, false); !ok {
+	current, ok := h.professionalProfileUser(ctx, r, false)
+	if !ok {
 		writeError(w, http.StatusForbidden, "Professional access required")
 		return
 	}
@@ -103,7 +104,7 @@ func (h *Handler) updateProfessionalProfile(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, "Validation error")
 		return
 	}
-	updated, err := updater.Update(ctx, id, professionalprofile.UpdatePatch{Contact: input.Contact, Skills: input.Skills, Experience: input.Experience, Education: input.Education, Social: input.Social, Date: input.Date})
+	updated, err := updater.Update(ctx, id, current.ID.Hex(), professionalprofile.UpdatePatch{Contact: input.Contact, Skills: input.Skills, Experience: input.Experience, Education: input.Education, Social: input.Social, Date: input.Date})
 	if err != nil {
 		if errors.Is(err, professionalprofile.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "Professional profile not found")

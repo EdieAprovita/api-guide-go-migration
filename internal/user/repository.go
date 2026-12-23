@@ -31,7 +31,7 @@ type ProfileUpdater interface {
 type PasswordResetStore interface {
 	SetPasswordReset(context.Context, string, string, time.Time) (bool, error)
 	FindByResetToken(context.Context, string) (User, error)
-	UpdatePassword(context.Context, string, string) error
+	ConsumePasswordReset(context.Context, string, string) (string, bool, error)
 }
 
 type AdminRepository interface {

@@ -49,13 +49,28 @@ func (s *RedisStore) Delete(ctx context.Context, key string) error {
 	return s.client.Del(ctx, key).Err()
 }
 
+func (s *RedisStore) RotateRefresh(ctx context.Context, key, versionKey, current, next string, version int64, ttl time.Duration) (bool, error) {
+	result, err := s.client.Eval(ctx, `local v=redis.call('GET', KEYS[2]) or '0'; if v == 'revoked' then v='1'; redis.call('SET', KEYS[2], v) end; if v ~= ARGV[4] or redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end; redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3]); return 1`, []string{key, versionKey}, current, next, ttl.Milliseconds(), version).Int()
+	return result == 1, err
+}
+
+func (s *RedisStore) IssueRefresh(ctx context.Context, refreshKey, versionKey, token string, version int64, ttl time.Duration) error {
+	return s.client.Eval(ctx, `local v=redis.call('GET', KEYS[2]) or '0'; if v == 'revoked' then v='1'; redis.call('SET', KEYS[2], v) end; if v ~= ARGV[3] then return redis.error_reply('session revoked during login') end; redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2]); return 1`, []string{refreshKey, versionKey}, token, ttl.Milliseconds(), version).Err()
+}
+
+func (s *RedisStore) RevokeRefresh(ctx context.Context, refreshKey, versionKey string) error {
+	return s.client.Eval(ctx, `redis.call('DEL', KEYS[1]); if redis.call('GET', KEYS[2]) == 'revoked' then redis.call('SET', KEYS[2], '1') end; redis.call('INCR', KEYS[2]); return 1`, []string{refreshKey, versionKey}).Err()
+}
+
 func (s *RedisStore) Flush(ctx context.Context) error {
-	err := s.client.FlushDB(ctx).Err()
-	if err == nil {
-		s.hits.Store(0)
-		s.misses.Store(0)
+	for _, pattern := range []string{"cache:tags:*", "go:read:*"} {
+		if _, err := s.DeleteByPattern(ctx, pattern, 100); err != nil {
+			return err
+		}
 	}
-	return err
+	s.hits.Store(0)
+	s.misses.Store(0)
+	return nil
 }
 
 func (s *RedisStore) Stats(ctx context.Context) (CacheStats, error) {

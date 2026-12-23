@@ -3,6 +3,7 @@ package restaurant
 import (
 	"time"
 
+	"github.com/eacm/api-guide-go-migration/internal/geopoint"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -12,10 +13,7 @@ type Contact struct {
 	Instagram string `bson:"instagram,omitempty" json:"instagram,omitempty"`
 }
 
-type GeoJSONPoint struct {
-	Type        string     `bson:"type" json:"type"`
-	Coordinates [2]float64 `bson:"coordinates" json:"coordinates"`
-}
+type GeoJSONPoint = geopoint.Point
 
 // Restaurant mirrors the Mongo document shape used by the TypeScript service.
 type Restaurant struct {

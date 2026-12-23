@@ -6,7 +6,11 @@ la implementación de referencia para autenticación, Redis y escrituras.
 
 ## Requisitos
 
+Las rutas nuevas de búsqueda y guardados están documentadas en [restaurant-search.md](docs/contract/restaurant-search.md) y [saved-restaurants.md](docs/contract/saved-restaurants.md).
+
 - Go 1.21 o compatible.
+- Node.js 20 o compatible para runners locales.
+- Ruby 3 o compatible para validar referencias de OpenAPI con Psych.
 - MongoDB accesible desde el proceso (local por defecto en `localhost:27017`).
 - `curl` para comprobar los endpoints opcionalmente.
 
@@ -117,6 +121,14 @@ GOCACHE=/private/tmp/api-guide-go-gocache CGO_ENABLED=0 go test ./...
 GOCACHE=/private/tmp/api-guide-go-gocache CGO_ENABLED=0 go vet ./...
 GOCACHE=/private/tmp/api-guide-go-gocache CGO_ENABLED=0 go build -buildvcs=false ./...
 test -z "$(gofmt -l .)"
+node --test scripts/*.test.mjs
+ruby scripts/validate-openapi.rb
+```
+
+Para ejecutar todas las comprobaciones del proyecto en una sola orden:
+
+```sh
+sh scripts/verify-local.sh
 ```
 
 El comparador de contratos y el runner de benchmark no requieren dependencias
@@ -170,3 +182,11 @@ La fase de infraestructura de datos está detallada en [cliente Mongo
 compartido](docs/shared-mongo-phase.md).
 
 No guardes credenciales ni archivos `.env` en el repositorio.
+
+### Local password recovery email (optional)
+
+Run a local SMTP capture service such as Mailpit, then configure `RESET_SMTP_ADDR=127.0.0.1:1025`. The sender defaults to `no-reply@localhost`; set `RESET_SMTP_FROM` to a local address if needed. The API rejects SMTP addresses outside loopback and does not support SMTP credentials. Without `RESET_SMTP_ADDR`, `POST /api/v1/users/forgot-password` responds 503 and does not store a reset token. The emailed one-time token is submitted with `password` to `PUT /api/v1/users/reset-password`.
+
+### Postman local
+
+La colección generada desde OpenAPI está en `postman/api-guide-local.postman_collection.json`. Impórtala en Postman Desktop y ajusta la variable de colección `baseUrl` al host/puerto local. Las requests usan IDs sintéticos y varias rutas protegidas o mutantes responderán 4xx si no se configura un usuario de prueba; usa solo la base temporal de desarrollo.

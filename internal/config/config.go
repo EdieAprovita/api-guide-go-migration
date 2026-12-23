@@ -33,6 +33,8 @@ type Config struct {
 	MaxBodyBytes      int64
 	RateLimitMax      int
 	RateLimitWindow   time.Duration
+	ResetSMTPAddr     string
+	ResetSMTPFrom     string
 }
 
 func Load() (Config, error) {
@@ -59,6 +61,8 @@ func Load() (Config, error) {
 		MaxBodyBytes:      10 * 1024 * 1024,
 		RateLimitMax:      100,
 		RateLimitWindow:   15 * time.Minute,
+		ResetSMTPAddr:     os.Getenv("RESET_SMTP_ADDR"),
+		ResetSMTPFrom:     getenv("RESET_SMTP_FROM", "no-reply@localhost"),
 	}
 	requireHTTPS, err := parseBoolEnv("REQUIRE_HTTPS", false)
 	if err != nil {

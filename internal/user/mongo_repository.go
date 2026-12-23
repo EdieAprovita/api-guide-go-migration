@@ -144,6 +144,25 @@ func (r *MongoRepository) FindByResetToken(ctx context.Context, tokenHash string
 	return result, nil
 }
 
+func (r *MongoRepository) ConsumePasswordReset(ctx context.Context, tokenHash, passwordHash string) (string, bool, error) {
+	var result User
+	err := r.collection.FindOneAndUpdate(ctx, bson.M{
+		"resetTokenHash":      tokenHash,
+		"resetTokenExpiresAt": bson.M{"$gt": time.Now().UTC()},
+		"isDeleted":           bson.M{"$ne": true},
+	}, bson.M{
+		"$set":   bson.M{"password": passwordHash, "updatedAt": time.Now().UTC()},
+		"$unset": bson.M{"resetTokenHash": "", "resetTokenExpiresAt": ""},
+	}, options.FindOneAndUpdate().SetReturnDocument(options.Before)).Decode(&result)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return result.ID.Hex(), true, nil
+}
+
 func (r *MongoRepository) UpdatePassword(ctx context.Context, id, passwordHash string) error {
 	objectID, err := bson.ObjectIDFromHex(id)
 	if err != nil {

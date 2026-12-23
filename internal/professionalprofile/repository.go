@@ -27,7 +27,7 @@ type UpdatePatch struct {
 	Date       *time.Time
 }
 type Updater interface {
-	Update(context.Context, string, UpdatePatch) (ProfessionalProfile, error)
+	Update(context.Context, string, string, UpdatePatch) (ProfessionalProfile, error)
 }
 type Deleter interface {
 	Delete(context.Context, string) (ProfessionalProfile, error)

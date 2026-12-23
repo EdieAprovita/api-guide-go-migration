@@ -52,9 +52,11 @@ type Handler struct {
 	cacheAdmin           CacheAdmin
 	cacheReader          CacheReader
 	cacheMonitorMu       sync.Mutex
-	cacheMonitorCancel   context.CancelFunc
-	cacheMonitoring      bool
-	geocoder             geocode.Geocoder
+	// Serializes local auth issuance with reset revocation and password consumption.
+	resetSessionMu     sync.RWMutex
+	cacheMonitorCancel context.CancelFunc
+	cacheMonitoring    bool
+	geocoder           geocode.Geocoder
 }
 
 type AuthDependencies struct {
@@ -210,6 +212,7 @@ func newHandlerWithReview(restaurants restaurant.Repository, businessRepo busine
 	mux.HandleFunc("/api/v1/auth/logout", h.logout)
 	mux.HandleFunc("/api/v1/auth/revoke-all-tokens", h.revokeAllTokens)
 	mux.HandleFunc("/api/v1/restaurants", h.createRestaurant)
+	mux.HandleFunc("/api/v1/restaurants/search", h.searchRestaurants)
 	mux.HandleFunc("/api/v1/restaurants/", h.restaurantByID)
 	mux.HandleFunc("/api/v1/businesses/", h.businessByID)
 	mux.HandleFunc("/api/v1/businesses", h.businessCollection)
@@ -972,6 +975,8 @@ type credentials struct {
 var emailPattern = regexp.MustCompile(`^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$`)
 
 func (h *Handler) registerUser(w http.ResponseWriter, r *http.Request) {
+	h.resetSessionMu.RLock()
+	defer h.resetSessionMu.RUnlock()
 	if h.users == nil || h.authService == nil || !h.authService.Enabled() {
 		writeError(w, http.StatusNotImplemented, "auth pilot is not configured")
 		return
@@ -1018,6 +1023,8 @@ func (h *Handler) registerUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) loginUser(w http.ResponseWriter, r *http.Request) {
+	h.resetSessionMu.RLock()
+	defer h.resetSessionMu.RUnlock()
 	if h.users == nil || h.authService == nil || !h.authService.Enabled() {
 		writeError(w, http.StatusNotImplemented, "auth pilot is not configured")
 		return
@@ -1088,7 +1095,7 @@ func (h *Handler) issueAuthResponse(w http.ResponseWriter, r *http.Request, stat
 	token, err := h.authService.Issue(item.ID.Hex(), item.Email, item.Role)
 	var pair auth.TokenPair
 	if h.authService.SessionEnabled() {
-		pair, err = h.authService.IssuePair(context.Background(), item.ID.Hex(), item.Email, item.Role)
+		pair, err = h.authService.IssuePair(r.Context(), item.ID.Hex(), item.Email, item.Role)
 		if pair.AccessToken != "" {
 			token = pair.AccessToken
 		}
@@ -1201,6 +1208,15 @@ func (h *Handler) restaurantByID(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, "Unable to fetch restaurant")
 		return
+	}
+	if statsRepo, ok := h.reviews.(review.StatsRepository); ok {
+		stats, err := statsRepo.GetStats(ctx, "Restaurant", id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Unable to fetch restaurant review summary")
+			return
+		}
+		item.Rating = stats.AverageRating
+		item.NumReviews = stats.TotalReviews
 	}
 	body, err := json.Marshal(map[string]any{
 		"success": true,

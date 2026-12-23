@@ -34,8 +34,8 @@ func (r *profileWriteRepository) Create(_ context.Context, item professionalprof
 	r.item = item
 	return item, nil
 }
-func (r *profileWriteRepository) Update(_ context.Context, id string, patch professionalprofile.UpdatePatch) (professionalprofile.ProfessionalProfile, error) {
-	if r.item.ID.IsZero() || r.item.ID.Hex() != id {
+func (r *profileWriteRepository) Update(_ context.Context, id, ownerID string, patch professionalprofile.UpdatePatch) (professionalprofile.ProfessionalProfile, error) {
+	if r.item.ID.IsZero() || r.item.ID.Hex() != id || r.item.User.Hex() != ownerID {
 		return professionalprofile.ProfessionalProfile{}, professionalprofile.ErrNotFound
 	}
 	if patch.Social != nil {
@@ -101,5 +101,25 @@ func TestProfessionalProfileRequiresProfessionalRole(t *testing.T) {
 	h.ServeHTTP(res, req)
 	if res.Code != http.StatusForbidden {
 		t.Fatalf("role status=%d", res.Code)
+	}
+}
+
+func TestProfessionalProfileUpdateRejectsAnotherOwner(t *testing.T) {
+	ownerID, otherID := bson.NewObjectID(), bson.NewObjectID()
+	profileID := bson.NewObjectID()
+	repo := &profileWriteRepository{item: professionalprofile.ProfessionalProfile{ID: profileID, User: ownerID}}
+	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
+	other := user.User{ID: otherID, IsActive: true, Role: "professional"}
+	token, err := service.Issue(otherID.Hex(), "other@example.com", other.Role)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlerWithCatalogAndReviewAndAuth(fakeRepository{}, nil, nil, nil, nil, nil, nil, repo, nil, nil, &fakeUserRepository{users: map[string]user.User{otherID.Hex(): other}}, service)
+	request := httptest.NewRequest(http.MethodPut, "/api/v1/professionalProfile/"+profileID.Hex(), strings.NewReader(`{"social":[{"linkedin":"other"}]}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, request)
+	if response.Code != http.StatusNotFound || len(repo.item.Social) != 0 {
+		t.Fatalf("status=%d body=%s profile=%+v", response.Code, response.Body.String(), repo.item)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
+	"github.com/eacm/api-guide-go-migration/internal/review"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -19,6 +20,25 @@ type fakeRepository struct {
 	readyErr error
 	items    []restaurant.Restaurant
 	listErr  error
+}
+
+func TestRestaurantDetailUsesReviewCollectionSummary(t *testing.T) {
+	id := bson.NewObjectID()
+	h := NewHandlerWithCatalogAndReview(fakeRepository{item: restaurant.Restaurant{ID: id, Rating: 2, NumReviews: 9}}, nil, nil, nil, nil, nil, nil, nil, nil, fakeReviewRepository{stats: review.Stats{TotalReviews: 3, AverageRating: 4.5, RatingDistribution: map[string]int{"1": 0, "2": 0, "3": 0, "4": 1, "5": 2}}})
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/"+id.Hex(), nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	var body struct {
+		Data restaurant.Restaurant `json:"data"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.Rating != 4.5 || body.Data.NumReviews != 3 {
+		t.Fatalf("summary rating=%v reviews=%d", body.Data.Rating, body.Data.NumReviews)
+	}
 }
 
 func (f fakeRepository) FindByID(_ context.Context, _ string) (restaurant.Restaurant, error) {

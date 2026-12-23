@@ -20,6 +20,7 @@ components:
     # Common Types
     GeoJSONPoint:
       type: object
+      description: Point in WGS84 using exactly [longitude, latitude] with longitude -180..180 and latitude -90..90.
       properties:
         type:
           type: string
@@ -896,6 +897,13 @@ components:
         error:
           type: string
           example: "ValidationError"
+  responses:
+    ErrorResponse:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 security:
 - bearerAuth: []
 tags:
@@ -969,51 +977,87 @@ paths:
             application/json: {}
   /users/forgot-password:
     post:
-      tags:
-      - Authentication
+      tags: [Authentication]
       summary: Forgot Password
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
               example:
                 email: john@example.com
-      parameters:
-      - name: Content-Type
-        in: header
-        schema:
-          type: string
-        example: application/json
       responses:
         '200':
-          description: Successful response
+          description: Generic response whether or not the account exists
           content:
             application/json: {}
+        '400':
+          description: Invalid email request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unable to create reset token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Local password-reset SMTP is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /users/reset-password:
     put:
-      tags:
-      - Authentication
+      tags: [Authentication]
       summary: Reset Password
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
               example:
                 token: reset-token-here
-                newPassword: newpassword123
-      parameters:
-      - name: Content-Type
-        in: header
-        schema:
-          type: string
-        example: application/json
+                password: NewStrong1!
       responses:
         '200':
-          description: Successful response
+          description: Password reset successfully
           content:
             application/json: {}
+        '400':
+          description: Invalid request, expired token, or token already consumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unable to validate or apply password reset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Existing sessions could not be revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /users/logout:
     post:
       tags:
@@ -2227,6 +2271,167 @@ paths:
                 success: false
                 message: User has already reviewed this recipe
                 error: Conflict
+  /saved/restaurants:
+    get:
+      tags:
+        - Users
+      summary: List the authenticated user's saved restaurants
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Saved restaurants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        restaurantId:
+                          type: string
+                        createdAt:
+                          type: string
+                          format: date-time
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+    post:
+      tags:
+        - Users
+      summary: Save a restaurant for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [restaurantId]
+              properties:
+                restaurantId:
+                  type: string
+                  pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Idempotent saved state
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /saved/restaurants/{restaurantId}:
+    delete:
+      tags:
+        - Users
+      summary: Remove a saved restaurant for the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Saved restaurant removed
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+  /restaurants/search:
+    get:
+      tags:
+        - Restaurants
+      summary: Search restaurants by name, cuisine, or optional geographic radius
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: cuisine
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
+        - name: latitude
+          in: query
+          description: WGS84 latitude; must be supplied with longitude.
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: longitude
+          in: query
+          description: WGS84 longitude; must be supplied together with latitude.
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+        - name: radius
+          in: query
+          description: Search radius in meters; defaults to 5000 when coordinates are provided.
+          schema:
+            type: number
+            minimum: 1
+            maximum: 50000
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Search results with stable pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data, pagination]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Restaurant'
+                  pagination:
+                    type: object
+                    properties:
+                      currentPage:
+                        type: integer
+                      itemsPerPage:
+                        type: integer
+                      totalItems:
+                        type: integer
+                      totalPages:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'
   /posts:
     get:
       tags:
@@ -3187,6 +3392,8 @@ paths:
   # Health Check Endpoints
   # ========================================
   /health:
+    servers:
+      - url: /
     get:
       tags:
       - Health Checks
@@ -3216,6 +3423,8 @@ paths:
                     description: Server uptime in seconds
 
   /health/ready:
+    servers:
+      - url: /
     get:
       tags:
       - Health Checks
@@ -3273,6 +3482,8 @@ paths:
                     type: object
 
   /health/deep:
+    servers:
+      - url: /
     get:
       tags:
       - Health Checks
@@ -4527,3 +4738,184 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /reviews/{id}/reports:
+    post:
+      tags: [Reviews]
+      summary: Report a review for moderation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [spam, harassment, fake, other]
+                details:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Review report created
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'
+  /admin/review-reports:
+    get:
+      tags: [Reviews]
+      summary: List review reports for administrators
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, resolved, dismissed]
+            default: open
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated review reports
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'
+  /admin/review-reports/{reportId}:
+    patch:
+      tags: [Reviews]
+      summary: Resolve or dismiss a review report
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [resolved, dismissed]
+                note:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Report status and history updated
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'
+  /saved/recipes:
+    get:
+      tags: [Users]
+      summary: List the authenticated user's saved recipes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Saved recipes
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'
+    post:
+      tags: [Users]
+      summary: Save a recipe for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipeId]
+              properties:
+                recipeId:
+                  type: string
+                  pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '201':
+          description: Recipe newly saved
+        '200':
+          description: Recipe was already saved
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'
+  /saved/recipes/{recipeId}:
+    delete:
+      tags: [Users]
+      summary: Remove a saved recipe for the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: recipeId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Saved recipe removed
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ErrorResponse'

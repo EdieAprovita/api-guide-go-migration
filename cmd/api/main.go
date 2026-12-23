@@ -16,6 +16,7 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/geocode"
 	"github.com/eacm/api-guide-go-migration/internal/httpapi"
 	"github.com/eacm/api-guide-go-migration/internal/market"
+	"github.com/eacm/api-guide-go-migration/internal/moderation"
 	"github.com/eacm/api-guide-go-migration/internal/mongodb"
 	"github.com/eacm/api-guide-go-migration/internal/post"
 	"github.com/eacm/api-guide-go-migration/internal/profession"
@@ -24,6 +25,7 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/sanctuary"
+	"github.com/eacm/api-guide-go-migration/internal/saved"
 	"github.com/eacm/api-guide-go-migration/internal/user"
 )
 
@@ -80,6 +82,17 @@ func main() {
 	recipeRepo := recipe.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
 	professionRepo := profession.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
 	sanctuaryRepo := sanctuary.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
+	for _, item := range []struct {
+		name string
+		repo interface{ EnsureIndexes(context.Context) error }
+	}{{"business", businessRepo}, {"doctor", doctorRepo}, {"market", marketRepo}, {"profession", professionRepo}, {"sanctuary", sanctuaryRepo}} {
+		indexCtx, cancel := context.WithTimeout(context.Background(), cfg.MongoTimeout)
+		err := item.repo.EnsureIndexes(indexCtx)
+		cancel()
+		if err != nil {
+			log.Fatalf("ensure %s indexes: %v", item.name, err)
+		}
+	}
 	profileRepo := professionalprofile.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
 	postRepo := post.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
 	reviewRepo := review.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
@@ -96,6 +109,13 @@ func main() {
 		log.Fatalf("ensure user indexes: %v", err)
 	}
 	cancel()
+	savedRepo := saved.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
+	indexCtx, cancel = context.WithTimeout(context.Background(), cfg.MongoTimeout)
+	if err := savedRepo.EnsureIndexes(indexCtx); err != nil {
+		cancel()
+		log.Fatalf("ensure saved restaurant indexes: %v", err)
+	}
+	cancel()
 	authService := auth.NewService(auth.Config{Secret: cfg.JWTSecret, RefreshSecret: cfg.JWTRefreshSecret, Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, AccessTTL: cfg.JWTAccessTTL, RefreshTTL: cfg.JWTRefreshTTL}, tokenStore)
 	var cacheAdmin httpapi.CacheAdmin
 	if redisStore != nil {
@@ -106,7 +126,22 @@ func main() {
 		geocoder = geocode.NewGoogle(cfg.GoogleMapsAPIKey)
 	}
 
-	apiHandler := httpapi.WithSecureCookies(httpapi.NewHandlerWithCatalogAndReviewAndAuthAndCacheAndGeocoderAndReadCache(restaurantRepo, businessRepo, doctorRepo, marketRepo, recipeRepo, professionRepo, sanctuaryRepo, profileRepo, postRepo, reviewRepo, userRepo, authService, cacheInvalidator, cacheAdmin, geocoder, cfg.ReadCacheEnabled), cfg.SecureCookies)
+	apiHandler := httpapi.WithSavedRecipes(httpapi.WithSavedRestaurants(httpapi.WithSecureCookies(httpapi.NewHandlerWithCatalogAndReviewAndAuthAndCacheAndGeocoderAndReadCache(restaurantRepo, businessRepo, doctorRepo, marketRepo, recipeRepo, professionRepo, sanctuaryRepo, profileRepo, postRepo, reviewRepo, userRepo, authService, cacheInvalidator, cacheAdmin, geocoder, cfg.ReadCacheEnabled), cfg.SecureCookies), savedRepo, restaurantRepo, userRepo, authService), savedRepo, recipeRepo, userRepo, authService)
+	if cfg.ResetSMTPAddr != "" {
+		resetMailer, err := httpapi.NewSMTPResetMailer(cfg.ResetSMTPAddr, cfg.ResetSMTPFrom)
+		if err != nil {
+			log.Fatalf("configure local password reset SMTP: %v", err)
+		}
+		apiHandler = httpapi.WithPasswordResetMailer(apiHandler, resetMailer)
+	}
+	moderationRepo := moderation.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
+	indexCtx, cancel = context.WithTimeout(context.Background(), cfg.MongoTimeout)
+	if err := moderationRepo.EnsureIndexes(indexCtx); err != nil {
+		cancel()
+		log.Fatalf("ensure review report indexes: %v", err)
+	}
+	cancel()
+	apiHandler = httpapi.WithReviewReports(apiHandler, moderationRepo, reviewRepo, userRepo, authService)
 	secureHandler := httpapi.NewSecurityMiddleware(httpapi.SecurityConfig{
 		AllowedOrigins:    cfg.CORSOrigins,
 		RequireHTTPS:      cfg.RequireHTTPS,
@@ -124,17 +159,25 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	shutdownDone := make(chan error, 1)
 	go func() {
 		<-root.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
-		defer cancel()
-		if err := server.Shutdown(ctx); err != nil {
-			log.Printf("http shutdown: %v", err)
-		}
+		shutdownDone <- shutdownHTTPServer(server, cfg.ShutdownTimeout)
 	}()
 
 	log.Printf("Go migration pilot listening on :%s", cfg.Port)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+	if root.Err() != nil {
+		if err := <-shutdownDone; err != nil {
+			log.Printf("http shutdown: %v", err)
+		}
+	}
+}
+
+func shutdownHTTPServer(server *http.Server, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return server.Shutdown(ctx)
 }

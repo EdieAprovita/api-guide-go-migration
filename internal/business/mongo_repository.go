@@ -16,6 +16,11 @@ type MongoRepository struct {
 	collection *mongo.Collection
 }
 
+func (r *MongoRepository) EnsureIndexes(ctx context.Context) error {
+	_, err := r.collection.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "location", Value: "2dsphere"}}, Options: options.Index().SetName("location_2dsphere")})
+	return err
+}
+
 func NewMongoRepositoryWithClient(client *mongo.Client, database string) *MongoRepository {
 	return &MongoRepository{client: client, collection: client.Database(database).Collection("businesses")}
 }

@@ -100,6 +100,13 @@ func TestMarketWriteRejectsInvalidAndNonAdmin(t *testing.T) {
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("invalid create status=%d", res.Code)
 	}
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/markets", strings.NewReader(`{"marketName":"x","location":{"type":"Point","coordinates":[-99.1]}}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	res = httptest.NewRecorder()
+	h.ServeHTTP(res, req)
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("one-coordinate location status=%d, want 400", res.Code)
+	}
 	id := bson.NewObjectID()
 	service, h = marketWriteHandler(t, &marketWriteRepository{item: market.Market{ID: id}}, user.User{ID: userID, IsActive: true})
 	token, _ = service.Issue(userID.Hex(), "market@example.com", "user")

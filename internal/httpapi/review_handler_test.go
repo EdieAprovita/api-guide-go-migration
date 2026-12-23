@@ -17,6 +17,8 @@ type fakeReviewRepository struct {
 	readyErr error
 	topRated []review.Review
 	topErr   error
+	stats    review.Stats
+	statsErr error
 }
 
 func (f fakeReviewRepository) FindByID(_ context.Context, _ string) (review.Review, error) {
@@ -31,7 +33,13 @@ func (f fakeReviewRepository) FindByID(_ context.Context, _ string) (review.Revi
 
 func (f fakeReviewRepository) Ready(context.Context) error { return f.readyErr }
 
-func (fakeReviewRepository) GetStats(context.Context, string, string) (review.Stats, error) {
+func (f fakeReviewRepository) GetStats(context.Context, string, string) (review.Stats, error) {
+	if f.statsErr != nil {
+		return review.Stats{}, f.statsErr
+	}
+	if f.stats.RatingDistribution != nil {
+		return f.stats, nil
+	}
 	return review.Stats{RatingDistribution: map[string]int{"1": 0, "2": 0, "3": 0, "4": 0, "5": 0}}, nil
 }
 
