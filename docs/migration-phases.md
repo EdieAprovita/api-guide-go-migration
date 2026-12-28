@@ -1,7 +1,9 @@
 # Fases de implementación
 
+> Este documento conserva notas históricas por fase. Las frases de “pendiente” describen el estado al registrar cada fase y no se actualizan automáticamente. Para el estado vigente, evidencia local y gates fuera de alcance consulta [estado-plan-mejoras.md](estado-plan-mejoras.md).
+
 ## Fase 4AG — recuperación y administración de usuarios
-Se añadieron recuperación segura de contraseña, reset de un solo uso, logout legacy y rutas administrativas. Los tokens de reset se almacenan como hash y las respuestas no revelan existencia de cuentas. La cobertura unitaria está verde; el envío real de correo y staging siguen pendientes.
+Se añadieron recuperación segura de contraseña, reset de un solo uso, logout legacy y rutas administrativas. Los tokens de reset se almacenan como hash y las respuestas no revelan existencia de cuentas. La entrega SMTP local por loopback se implementó y verificó posteriormente. La entrega por proveedor externo y la paridad en staging siguen pendientes y fuera del alcance local actual.
 
 ## Fase 4AF — CRUD de perfiles profesionales
 Se migró el CRUD de perfiles profesionales con guards de rol profesional y administrador, autoría `user` derivada del JWT y persistencia de los arrays anidados. La cobertura unitaria queda verde; falta el flujo HTTP real y la paridad desplegada.

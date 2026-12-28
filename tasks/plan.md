@@ -1,5 +1,7 @@
 # Plan de cierre de migración incremental
 
+> Este archivo conserva la secuencia y los gates registrados por fase. Los checks abiertos aquí no representan por sí solos trabajo local pendiente: consulta [estado-plan-mejoras.md](../docs/estado-plan-mejoras.md) para el cierre local vigente. Los checks de staging/producción siguen abiertos deliberadamente mientras ese entorno no forme parte del alcance.
+
 ## Fase 4AK — hardening y contrato servido
 
 - [x] Aplicar headers de seguridad, CORS allowlist, correlation ID y límite global de cuerpo.

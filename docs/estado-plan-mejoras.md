@@ -1,6 +1,15 @@
 # Estado de ejecución del plan
 
-Actualizado: 2026-12-22. Fuente del orden y criterios: [plan-mejoras-local.md](plan-mejoras-local.md).
+Actualizado: 2026-12-28. Fuente del orden y criterios: [plan-mejoras-local.md](plan-mejoras-local.md).
+
+## Verificación consolidada — 2026-12-28
+
+- `sh scripts/verify-local.sh` completó correctamente fuera del sandbox. Incluye `gofmt`, `go vet ./...`, `go test ./...`, `go build ./...`, pruebas Node y validación OpenAPI. Usó cachés temporales.
+- `GOCACHE=/private/tmp/api-guide-go-race-cache GOMODCACHE=/private/tmp/api-guide-go-modcache GOFLAGS=-buildvcs=false go test -race ./...` pasó en todos los paquetes.
+- La ejecución inicial dentro del sandbox no pudo descargar un módulo faltante y los tests con listeners recibieron `EPERM`. La repetición autorizada fuera del sandbox pasó. No fue una falla de la aplicación.
+- La colección [Postman](../postman/api-guide-local.postman_collection.json) contiene 108 requests generadas desde OpenAPI. La pasada de 108 sin 5xx es un smoke de superficie. Varias requests usan IDs sintéticos o payloads incompletos y esperan 4xx. No demuestra éxito funcional de cada operación. [local-smoke.mjs](../scripts/local-smoke.mjs) cubre flujos de auth, posts, guardados y reviews con writes opt-in e IDs locales existentes.
+- SMTP de recuperación es loopback-only y asíncrono. Un cierre abrupto puede perder un envío en cola. El lock de reset/login coordina una sola instancia local, no varias réplicas. Son límites conocidos del alcance local. El proveedor SMTP externo y la coordinación multi-instancia no están implementados.
+- Los gates de staging y producción permanecen fuera del cierre local. Incluyen paridad desplegada, proveedor de geocoding real, canary y rollback.
 
 ## Fase 1 — Línea base local y contrato
 
@@ -8,7 +17,7 @@ Actualizado: 2026-12-22. Fuente del orden y criterios: [plan-mejoras-local.md](p
 - [x] Usar una caché Go temporal cuando `GOCACHE` no se define y desactivar VCS stamping para reproducir builds en este checkout.
 - [x] Añadir comprobación OpenAPI de parseo YAML, versión 3.0, forma de respuestas y referencias locales. Añadir prueba negativa de referencia rota.
 - [x] Definir `components.responses.ErrorResponse` y corregir el servidor de `/health*`.
-- [ ] Añadir workflow remoto CI. Se mantiene pendiente mientras el objetivo del usuario sea ejecución local.
+- [x] Añadir workflow GitHub Actions de CI para PR, push a `main` y ejecución manual. Corre la suite local y race tests, sin CD ni despliegue.
 - [x] Suite local: `go vet`, `go test`, `go build`, seis pruebas Node y OpenAPI pasan. La prueba Go de geocoding necesitó permiso de loopback fuera del sandbox.
 
 ## Fase 2 — Cuenta y aislamiento

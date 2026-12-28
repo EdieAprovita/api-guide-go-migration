@@ -5,7 +5,7 @@ Base revisada: `0eedad8`. El objetivo es que la API se pueda instalar, verificar
 ## Alcance
 
 - **Acordado:** app local, revisión de producto, diseño del sistema, arquitectura y CI/CD. Google Maps, GCP, staging y despliegues quedan fuera del alcance actual.
-- **Propuesto:** CI de GitHub para validar cambios y ejecución equivalente en una máquina local. CD limitado a artefactos versionados si se decide distribuirlos.
+- **Implementado:** CI de GitHub Actions para validar cambios junto con la ejecución local. **Fuera de alcance:** CD o distribución de artefactos.
 - **Evidencia actual:** suites Go y Node, `go vet` y build de Go pasan. La prueba anterior con servicios temporales cubrió 46 casos de lectura y 22 comprobaciones del smoke Go. Las mejoras propuestas requieren pruebas nuevas con dependencias reales.
 
 ## Qué conviene mejorar
@@ -77,4 +77,4 @@ Los seis perfiles Codex están en [`.codex/agents/`](../.codex/agents). `api_orq
 
 Tres subagentes revisaron áreas independientes. GitHub MCP devolvió cero ejecuciones `push` para el commit base y el checkout carece de workflows. El índice GitNexus visible corresponde a otro proyecto. El impacto se trazó localmente siguiendo llamadas, registros de rutas, repositorios y fixtures.
 
-La prioridad propuesta para comenzar es la fase 1 y luego la fase 2, que depende de un entorno reproducible para demostrar sus invariantes. La arquitectura, los endpoints de producto y el CI de este plan quedan pendientes de implementación.
+El plan local de arquitectura, datos, contratos y funcionalidades se ejecutó; consulta el [estado consolidado](estado-plan-mejoras.md) para la evidencia y los límites vigentes. El workflow de CI de GitHub ejecuta pruebas en PR, push a `main` y activación manual. No realiza CD ni despliegue.

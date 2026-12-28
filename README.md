@@ -176,7 +176,7 @@ La invalidación de caché de esos votos está documentada en [docs/contract/cac
 La administración de caché está documentada en [docs/contract/cache-admin.md](docs/contract/cache-admin.md): health público y estadísticas, flush, invalidación por patrón/tag y monitor protegido por admin.
 La caché read-through pública de Go, con TTL, ETag/304 e invalidación tras writes, está documentada en [docs/contract/read-cache.md](docs/contract/read-cache.md).
 Para comparar todos los contratos Node/Go de staging en un solo artefacto usa `node scripts/staging-gate.mjs "$NODE_BASE_URL" "$GO_BASE_URL" > staging-contract-matrix.json`.
-El smoke local de auth y writes está documentado en [docs/local-smoke-runbook.md](docs/local-smoke-runbook.md); ejecuta `SMOKE_ENABLE_WRITES=true SMOKE_ADVANCED=true SMOKE_REQUIRE_CACHE=true node scripts/local-smoke.mjs http://127.0.0.1:8082` cuando MongoDB/Redis estén disponibles.
+El smoke local de auth y writes está documentado en [docs/local-smoke-runbook.md](docs/local-smoke-runbook.md). Con `SMOKE_ENABLE_WRITES=true` y un `SMOKE_RESTAURANT_ID` existente, verifica además guardados y el ciclo de vida de una reseña. `SMOKE_RECIPE_ID` habilita el flujo de guardado de receta. CI ejecuta la suite y los race tests sin desplegar la API.
 
 La fase de infraestructura de datos está detallada en [cliente Mongo
 compartido](docs/shared-mongo-phase.md).

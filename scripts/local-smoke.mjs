@@ -33,6 +33,7 @@ export async function runSmoke({
   advanced = false,
   requireCache = false,
   restaurantId = '',
+  recipeId = '',
   fetchImpl = fetch,
 } = {}) {
   const root = validateBaseUrl(baseUrl);
@@ -159,7 +160,58 @@ export async function runSmoke({
       report.skipped.push('post-crud: set SMOKE_ENABLE_WRITES=true to create/update/delete a post owned by the smoke user');
     }
 
-    if (advanced && refreshToken) {
+  if (enableWrites && restaurantId) {
+    await call('saved-restaurant-create', '/api/v1/saved/restaurants', {
+      method: 'POST',
+      token: accessToken,
+      body: { restaurantId },
+    });
+    await call('saved-restaurant-read', '/api/v1/saved/restaurants', { token: accessToken });
+    await call('saved-restaurant-delete', `/api/v1/saved/restaurants/${encodeURIComponent(restaurantId)}`, {
+      method: 'DELETE',
+      token: accessToken,
+    });
+
+    const review = await call('restaurant-review-create', `/api/v1/restaurants/${encodeURIComponent(restaurantId)}/reviews`, {
+      method: 'POST',
+      token: accessToken,
+      body: { rating: 5, title: 'Local smoke review', content: `Temporary API smoke review ${runId}.` },
+      expected: 201,
+    });
+    const reviewId = review.body?.data?._id ?? review.body?.data?.id ?? review.body?._id ?? review.body?.id;
+    if (!reviewId) throw new Error('restaurant-review-create did not return an id');
+    await call('restaurant-review-read', `/api/v1/reviews/${encodeURIComponent(reviewId)}`, { token: accessToken });
+    await call('restaurant-review-update', `/api/v1/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'PUT',
+      token: accessToken,
+      body: { content: `Updated temporary API smoke review ${runId}.` },
+    });
+    await call('restaurant-review-delete', `/api/v1/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'DELETE',
+      token: accessToken,
+    });
+    await call('restaurant-review-read-after-delete', `/api/v1/reviews/${encodeURIComponent(reviewId)}`, { expected: 404 });
+  } else if (enableWrites) {
+    report.skipped.push('restaurant-flow: set SMOKE_RESTAURANT_ID to test save and review create/read/update/delete');
+  }
+
+  if (enableWrites && recipeId) {
+    await call('saved-recipe-create', '/api/v1/saved/recipes', {
+      method: 'POST',
+      token: accessToken,
+      body: { recipeId },
+      expected: [200, 201],
+    });
+    await call('saved-recipe-read', '/api/v1/saved/recipes', { token: accessToken });
+    await call('saved-recipe-delete', `/api/v1/saved/recipes/${encodeURIComponent(recipeId)}`, {
+      method: 'DELETE',
+      token: accessToken,
+    });
+  } else if (enableWrites) {
+    report.skipped.push('saved-recipe-flow: set SMOKE_RECIPE_ID to test save/read/delete');
+  }
+
+  if (advanced && refreshToken) {
       const refreshed = await call('refresh-token', '/api/v1/auth/refresh-token', {
         method: 'POST',
         body: { refreshToken },
@@ -206,6 +258,7 @@ if (isMain) {
     advanced: process.env.SMOKE_ADVANCED === 'true',
     requireCache: process.env.SMOKE_REQUIRE_CACHE === 'true' || process.env.SMOKE_ADVANCED === 'true',
     restaurantId: process.env.SMOKE_RESTAURANT_ID,
+    recipeId: process.env.SMOKE_RECIPE_ID,
   })
     .then((report) => console.log(JSON.stringify(report, null, 2)))
     .catch((error) => {

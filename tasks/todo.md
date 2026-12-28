@@ -1,5 +1,16 @@
 # Tareas locales de cierre
 
+## Verificación consolidada — 2026-12-28
+
+- [x] Ejecutar `scripts/verify-local.sh` fuera del sandbox con cachés temporales. Formato, vet, tests Go, build, pruebas Node y validación OpenAPI completaron correctamente.
+- [x] Ejecutar `go test -race ./...` fuera del sandbox. Todos los paquetes pasaron.
+- [x] Precisar que la pasada de 108 requests Postman es un smoke de superficie, no 108 recorridos de éxito con datos y permisos válidos.
+- [x] Registrar los límites de SMTP asíncrono ante cierre abrupto y coordinación de una sola instancia.
+- [x] Añadir CI de GitHub Actions para las verificaciones locales y race tests, sin despliegue.
+- [x] Ampliar el smoke opt-in con guardados y CRUD de reseñas sobre IDs de fixtures existentes.
+
+Los gates de staging y producción quedan fuera del cierre local y se rastrean en [plan de migración](plan.md) y [estado de migración](../docs/migration-status.md).
+
 ## Completadas
 
 - [x] Probar el drenado HTTP con una solicitud en curso y `-race`.
