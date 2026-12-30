@@ -90,7 +90,7 @@ func TestPostgresRepositoryIntegration(t *testing.T) {
 		t.Fatalf("second open report page = %+v, total=%d, err=%v", page, total, err)
 	}
 
-	resolution := Resolution{Status: "resolved", AdminID: objectid.NewObjectID(), Note: "synthetic failure must roll back", At: time.Now().UTC()}
+	resolution := Resolution{Status: "resolved", AdminID: objectid.NewObjectID(), Note: "synthetic failure must roll back", At: time.Now().UTC().Truncate(time.Microsecond)}
 	if _, err := repo.Resolve(ctx, firstID, resolution); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing admin error = %v, want ErrNotFound", err)
 	}
