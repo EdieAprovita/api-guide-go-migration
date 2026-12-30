@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type recipeWriteRepository struct {
@@ -36,7 +36,7 @@ func (r *recipeWriteRepository) Create(_ context.Context, item recipe.Recipe) (r
 		return recipe.Recipe{}, r.createErr
 	}
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.item = item
 	return item, nil
@@ -76,7 +76,7 @@ func recipeWriteHandler(t *testing.T, repo *recipeWriteRepository, current user.
 }
 
 func TestRecipeCreateUsesJWTAndReturnsCreatedData(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := recipeWriteHandler(t, &recipeWriteRepository{}, user.User{ID: userID, IsActive: true})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recipes", strings.NewReader(`{"title":"Sopa verde","description":"Una sopa fresca","instructions":"Cocinar y servir","ingredients":["calabaza","agua"],"cookingTime":30,"author":"spoofed"}`))
 	token, err := service.Issue(userID.Hex(), "recipe@example.com", "user")
@@ -103,8 +103,8 @@ func TestRecipeCreateUsesJWTAndReturnsCreatedData(t *testing.T) {
 }
 
 func TestRecipeUpdateAndDeleteRequireAdmin(t *testing.T) {
-	recipeID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	recipeID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &recipeWriteRepository{item: recipe.Recipe{ID: recipeID, Title: "Antes", Description: "Descripción"}}
 	service, h := recipeWriteHandler(t, repo, user.User{ID: userID, IsActive: true, IsAdmin: true})
 	token, _ := service.Issue(userID.Hex(), "admin@example.com", "admin")
@@ -129,7 +129,7 @@ func TestRecipeUpdateAndDeleteRequireAdmin(t *testing.T) {
 }
 
 func TestRecipeWriteRejectsInvalidPayloadAndMapsMissing(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := recipeWriteHandler(t, &recipeWriteRepository{}, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "user@example.com", "user")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/recipes", strings.NewReader(`{"title":"x","unknown":true}`))
@@ -140,10 +140,10 @@ func TestRecipeWriteRejectsInvalidPayloadAndMapsMissing(t *testing.T) {
 		t.Fatalf("invalid payload status = %d", res.Code)
 	}
 
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	service, h = recipeWriteHandler(t, &recipeWriteRepository{updateErr: errors.New("storage down")}, user.User{ID: adminID, IsActive: true, IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "admin")
-	req = httptest.NewRequest(http.MethodPut, "/api/v1/recipes/"+bson.NewObjectID().Hex(), strings.NewReader(`{"title":"válido"}`))
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/recipes/"+objectid.NewObjectID().Hex(), strings.NewReader(`{"title":"válido"}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	res = httptest.NewRecorder()
 	h.ServeHTTP(res, req)

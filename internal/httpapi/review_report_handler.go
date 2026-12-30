@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,7 +14,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/moderation"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 const reviewReportsPath = "/api/v1/admin/review-reports"
@@ -79,7 +79,7 @@ func reportReview(w http.ResponseWriter, r *http.Request, ctx context.Context, c
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	reviewID, err := bson.ObjectIDFromHex(strings.Trim(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/v1/reviews/"), "/reports"), "/"))
+	reviewID, err := objectid.ObjectIDFromHex(strings.Trim(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/v1/reviews/"), "/reports"), "/"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid review id")
 		return
@@ -168,8 +168,8 @@ func validReportListQuery(query url.Values) bool {
 	return true
 }
 
-func resolveReviewReport(w http.ResponseWriter, r *http.Request, ctx context.Context, adminID bson.ObjectID, rawID string, reports moderation.Repository) {
-	reportID, err := bson.ObjectIDFromHex(rawID)
+func resolveReviewReport(w http.ResponseWriter, r *http.Request, ctx context.Context, adminID objectid.ObjectID, rawID string, reports moderation.Repository) {
+	reportID, err := objectid.ObjectIDFromHex(rawID)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid report id")
 		return

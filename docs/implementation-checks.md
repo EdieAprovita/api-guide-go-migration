@@ -1,5 +1,8 @@
 # Checks de implementación
 
+> Archivo histórico del port original. Describe decisiones y comprobaciones anteriores; no define el runtime actual. La implementación vigente usa PostgreSQL/PostGIS desde una base vacía. Consulta [architecture](architecture.md), [deployment baseline](deployment-baseline.md) y [migration status](migration-status.md).
+
+
 ## Hardening HTTP
 
 - [x] Aplicar headers de seguridad, CORS allowlist, correlation ID y límites de cuerpo.

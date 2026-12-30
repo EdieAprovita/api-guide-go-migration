@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type reviewDeleter struct {
@@ -38,7 +38,7 @@ func (f *reviewDeleter) Delete(_ context.Context, id, userID string) (review.Rev
 	}
 	f.deleted = true
 	f.deletedBy = userID
-	if parsed, err := bson.ObjectIDFromHex(id); err == nil {
+	if parsed, err := objectid.ObjectIDFromHex(id); err == nil {
 		f.item.ID = parsed
 	}
 	return f.item, nil
@@ -61,9 +61,9 @@ func deleteReviewToken(t *testing.T, userID string) string {
 }
 
 func TestDeleteReviewUsesJWTAndInvalidatesCache(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
-	updater := &reviewDeleter{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: bson.NewObjectID()}}
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
+	updater := &reviewDeleter{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: objectid.NewObjectID()}}
 	invalidator := &reviewCreateInvalidator{}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := deleteReviewHandler(t, updater, users, invalidator)
@@ -80,9 +80,9 @@ func TestDeleteReviewUsesJWTAndInvalidatesCache(t *testing.T) {
 }
 
 func TestDeleteReviewAcceptsCookieAndIgnoresCacheFailure(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
-	deleter := &reviewDeleter{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: bson.NewObjectID()}}
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
+	deleter := &reviewDeleter{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: objectid.NewObjectID()}}
 	invalidator := &reviewCreateInvalidator{err: errors.New("redis unavailable")}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := deleteReviewHandler(t, deleter, users, invalidator)
@@ -96,8 +96,8 @@ func TestDeleteReviewAcceptsCookieAndIgnoresCacheFailure(t *testing.T) {
 }
 
 func TestDeleteReviewMapsOwnershipNotFoundAndDependencyErrors(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -105,7 +105,7 @@ func TestDeleteReviewMapsOwnershipNotFoundAndDependencyErrors(t *testing.T) {
 	}{
 		{name: "forbidden", err: review.ErrForbidden, want: http.StatusForbidden},
 		{name: "missing", err: review.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			deleter := &reviewDeleter{item: review.Review{ID: reviewID, Author: userID}, err: tc.err}
@@ -123,8 +123,8 @@ func TestDeleteReviewMapsOwnershipNotFoundAndDependencyErrors(t *testing.T) {
 }
 
 func TestDeleteReviewRejectsMissingAuthInvalidIDInactiveUser(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name  string
 		path  string
@@ -152,8 +152,8 @@ func TestDeleteReviewRejectsMissingAuthInvalidIDInactiveUser(t *testing.T) {
 }
 
 func TestDeleteReviewDoesNotAcceptOtherMethods(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := deleteReviewHandler(t, &reviewDeleter{item: review.Review{ID: reviewID, Author: userID}}, users)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/reviews/"+reviewID.Hex(), nil)

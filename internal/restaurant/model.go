@@ -1,33 +1,33 @@
 package restaurant
 
 import (
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"time"
 
 	"github.com/eacm/api-guide-go-migration/internal/geopoint"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type Contact struct {
-	Phone     string `bson:"phone,omitempty" json:"phone,omitempty"`
-	Facebook  string `bson:"facebook,omitempty" json:"facebook,omitempty"`
-	Instagram string `bson:"instagram,omitempty" json:"instagram,omitempty"`
+	Phone     string `json:"phone,omitempty"`
+	Facebook  string `json:"facebook,omitempty"`
+	Instagram string `json:"instagram,omitempty"`
 }
 
 type GeoJSONPoint = geopoint.Point
 
-// Restaurant mirrors the Mongo document shape used by the TypeScript service.
+// Restaurant preserves the public API shape used by the TypeScript service.
 type Restaurant struct {
-	ID             bson.ObjectID   `bson:"_id" json:"_id"`
-	RestaurantName string          `bson:"restaurantName" json:"restaurantName"`
-	Budget         string          `bson:"budget,omitempty" json:"budget,omitempty"`
-	Address        string          `bson:"address" json:"address"`
-	Location       *GeoJSONPoint   `bson:"location,omitempty" json:"location,omitempty"`
-	Author         bson.ObjectID   `bson:"author" json:"author"`
-	Contact        []Contact       `bson:"contact,omitempty" json:"contact,omitempty"`
-	Cuisine        []string        `bson:"cuisine" json:"cuisine"`
-	Rating         float64         `bson:"rating" json:"rating"`
-	Reviews        []bson.ObjectID `bson:"reviews,omitempty" json:"reviews,omitempty"`
-	NumReviews     int             `bson:"numReviews" json:"numReviews"`
-	CreatedAt      time.Time       `bson:"createdAt,omitempty" json:"createdAt,omitempty"`
-	UpdatedAt      time.Time       `bson:"updatedAt,omitempty" json:"updatedAt,omitempty"`
+	ID             objectid.ObjectID   `json:"_id"`
+	RestaurantName string              `json:"restaurantName"`
+	Budget         string              `json:"budget,omitempty"`
+	Address        string              `json:"address"`
+	Location       *GeoJSONPoint       `json:"location,omitempty"`
+	Author         objectid.ObjectID   `json:"author"`
+	Contact        []Contact           `json:"contact,omitempty"`
+	Cuisine        []string            `json:"cuisine"`
+	Rating         float64             `json:"rating"`
+	Reviews        []objectid.ObjectID `json:"reviews,omitempty"`
+	NumReviews     int                 `json:"numReviews"`
+	CreatedAt      time.Time           `json:"createdAt,omitempty"`
+	UpdatedAt      time.Time           `json:"updatedAt,omitempty"`
 }

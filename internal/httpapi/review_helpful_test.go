@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,15 +12,14 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type helpfulReviewRepository struct {
 	item        review.Review
 	addErr      error
 	removeErr   error
-	addedUser   bson.ObjectID
-	removedUser bson.ObjectID
+	addedUser   objectid.ObjectID
+	removedUser objectid.ObjectID
 }
 
 type fakeReviewCacheInvalidator struct {
@@ -43,7 +43,7 @@ func (f *helpfulReviewRepository) AddHelpful(_ context.Context, _ string, userID
 	if f.addErr != nil {
 		return review.Review{}, f.addErr
 	}
-	id, _ := bson.ObjectIDFromHex(userID)
+	id, _ := objectid.ObjectIDFromHex(userID)
 	f.addedUser = id
 	f.item.HelpfulVotes = append(f.item.HelpfulVotes, id)
 	f.item.HelpfulCount = len(f.item.HelpfulVotes)
@@ -53,12 +53,12 @@ func (f *helpfulReviewRepository) RemoveHelpful(_ context.Context, _ string, use
 	if f.removeErr != nil {
 		return review.Review{}, f.removeErr
 	}
-	id, _ := bson.ObjectIDFromHex(userID)
+	id, _ := objectid.ObjectIDFromHex(userID)
 	f.removedUser = id
 	return f.item, nil
 }
 
-func helpfulHandler(repo *helpfulReviewRepository, userID bson.ObjectID, users ...user.Repository) http.Handler {
+func helpfulHandler(repo *helpfulReviewRepository, userID objectid.ObjectID, users ...user.Repository) http.Handler {
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	var userRepo user.Repository = &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	if len(users) > 0 {
@@ -67,7 +67,7 @@ func helpfulHandler(repo *helpfulReviewRepository, userID bson.ObjectID, users .
 	return NewHandlerWithCatalogAndReviewAndAuth(fakeRepository{}, nil, nil, nil, nil, nil, nil, nil, nil, repo, userRepo, service)
 }
 
-func helpfulToken(t *testing.T, userID bson.ObjectID) string {
+func helpfulToken(t *testing.T, userID objectid.ObjectID) string {
 	t.Helper()
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	token, err := service.Issue(userID.Hex(), "user@example.com", "user")
@@ -78,8 +78,8 @@ func helpfulToken(t *testing.T, userID bson.ObjectID) string {
 }
 
 func TestMarkReviewHelpfulUsesJWTUser(t *testing.T) {
-	reviewID, userID := bson.NewObjectID(), bson.NewObjectID()
-	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID, HelpfulVotes: []bson.ObjectID{}}}
+	reviewID, userID := objectid.NewObjectID(), objectid.NewObjectID()
+	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID, HelpfulVotes: []objectid.ObjectID{}}}
 	h := helpfulHandler(repo, userID)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/reviews/"+reviewID.Hex()+"/helpful", nil)
 	request.Header.Set("Authorization", "Bearer "+helpfulToken(t, userID))
@@ -94,17 +94,17 @@ func TestMarkReviewHelpfulUsesJWTUser(t *testing.T) {
 }
 
 func TestHelpfulRejectsInvalidIDAndDuplicate(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, test := range []struct {
 		path string
 		err  error
 		want int
 	}{
 		{path: "/api/v1/reviews/nope/helpful", want: http.StatusBadRequest},
-		{path: "/api/v1/reviews/" + bson.NewObjectID().Hex() + "/helpful", err: review.ErrAlreadyHelpful, want: http.StatusConflict},
+		{path: "/api/v1/reviews/" + objectid.NewObjectID().Hex() + "/helpful", err: review.ErrAlreadyHelpful, want: http.StatusConflict},
 	} {
 		t.Run(test.path, func(t *testing.T) {
-			repo := &helpfulReviewRepository{item: review.Review{ID: bson.NewObjectID()}, addErr: test.err}
+			repo := &helpfulReviewRepository{item: review.Review{ID: objectid.NewObjectID()}, addErr: test.err}
 			h := helpfulHandler(repo, userID)
 			request := httptest.NewRequest(http.MethodPost, test.path, nil)
 			request.Header.Set("Authorization", "Bearer "+helpfulToken(t, userID))
@@ -118,7 +118,7 @@ func TestHelpfulRejectsInvalidIDAndDuplicate(t *testing.T) {
 }
 
 func TestRemoveHelpfulMapsMissingVote(t *testing.T) {
-	reviewID, userID := bson.NewObjectID(), bson.NewObjectID()
+	reviewID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID}, removeErr: review.ErrHelpfulNotFound}
 	h := helpfulHandler(repo, userID)
 	request := httptest.NewRequest(http.MethodDelete, "/api/v1/reviews/"+reviewID.Hex()+"/helpful", nil)
@@ -131,7 +131,7 @@ func TestRemoveHelpfulMapsMissingVote(t *testing.T) {
 }
 
 func TestHelpfulRejectsMissingAndInactiveUsers(t *testing.T) {
-	reviewID, userID := bson.NewObjectID(), bson.NewObjectID()
+	reviewID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	for _, test := range []struct {
 		name  string
 		users user.Repository
@@ -154,8 +154,8 @@ func TestHelpfulRejectsMissingAndInactiveUsers(t *testing.T) {
 }
 
 func TestHelpfulKeepsConsistentLegacyCount(t *testing.T) {
-	reviewID, userID := bson.NewObjectID(), bson.NewObjectID()
-	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID, HelpfulCount: 2, HelpfulVotes: []bson.ObjectID{bson.NewObjectID(), bson.NewObjectID()}}}
+	reviewID, userID := objectid.NewObjectID(), objectid.NewObjectID()
+	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID, HelpfulCount: 2, HelpfulVotes: []objectid.ObjectID{objectid.NewObjectID(), objectid.NewObjectID()}}}
 	h := helpfulHandler(repo, userID)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/reviews/"+reviewID.Hex()+"/helpful", nil)
 	request.Header.Set("Authorization", "Bearer "+helpfulToken(t, userID))
@@ -167,8 +167,8 @@ func TestHelpfulKeepsConsistentLegacyCount(t *testing.T) {
 }
 
 func TestHelpfulCacheFailureDoesNotFailVote(t *testing.T) {
-	reviewID, userID := bson.NewObjectID(), bson.NewObjectID()
-	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID, Entity: bson.NewObjectID()}}
+	reviewID, userID := objectid.NewObjectID(), objectid.NewObjectID()
+	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID, Entity: objectid.NewObjectID()}}
 	cache := &fakeReviewCacheInvalidator{err: errors.New("redis unavailable")}
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	h := NewHandlerWithCatalogAndReviewAndAuth(fakeRepository{}, nil, nil, nil, nil, nil, nil, nil, nil, repo, &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}, service, cache)
@@ -182,7 +182,7 @@ func TestHelpfulCacheFailureDoesNotFailVote(t *testing.T) {
 }
 
 func TestHelpfulAcceptsCookieAuth(t *testing.T) {
-	reviewID, userID := bson.NewObjectID(), bson.NewObjectID()
+	reviewID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	repo := &helpfulReviewRepository{item: review.Review{ID: reviewID}}
 	h := helpfulHandler(repo, userID)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/reviews/"+reviewID.Hex()+"/helpful", strings.NewReader(""))

@@ -21,6 +21,6 @@ Payload permitido:
 | Usuario inexistente, inactivo o eliminado | 401 | No se modifica el post |
 | Payload o ID inválido | 400 | No se modifica el post |
 | Post inexistente | 404 | No se modifica el post |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
-El usuario y la fecha se derivan del JWT y del servidor. Mongo agrega el comentario con `$push`, inicializa `comments` si el campo era nulo/ausente y actualiza `updatedAt`. Node continúa siendo el escritor principal hasta completar staging, backup, canary y rollback.
+El usuario y la fecha se derivan del JWT y del servidor. PostgreSQL guarda el comentario relacionado con el post y actualiza `updatedAt`.

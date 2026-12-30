@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type reviewUpdater struct {
@@ -39,7 +39,7 @@ func (f *reviewUpdater) Update(_ context.Context, id, userID string, patch revie
 	}
 	f.patch = patch
 	f.updatedBy = userID
-	f.item.ID, _ = bson.ObjectIDFromHex(id)
+	f.item.ID, _ = objectid.ObjectIDFromHex(id)
 	if patch.Rating != nil {
 		f.item.Rating = *patch.Rating
 	}
@@ -69,9 +69,9 @@ func updateReviewToken(t *testing.T, userID string) string {
 }
 
 func TestUpdateReviewUsesJWTAndAppliesPartialPatch(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
-	updater := &reviewUpdater{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: bson.NewObjectID(), Rating: 3}}
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
+	updater := &reviewUpdater{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: objectid.NewObjectID(), Rating: 3}}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := updateReviewHandler(t, updater, users)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/reviews/"+reviewID.Hex(), strings.NewReader(`{"rating":5,"title":"Excelente lugar"}`))
@@ -87,9 +87,9 @@ func TestUpdateReviewUsesJWTAndAppliesPartialPatch(t *testing.T) {
 }
 
 func TestUpdateReviewAcceptsCookieAndIgnoresCacheFailure(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
-	updater := &reviewUpdater{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: bson.NewObjectID()}}
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
+	updater := &reviewUpdater{item: review.Review{ID: reviewID, Author: userID, EntityType: "Restaurant", Entity: objectid.NewObjectID()}}
 	invalidator := &reviewCreateInvalidator{err: errors.New("redis unavailable")}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := updateReviewHandler(t, updater, users, invalidator)
@@ -103,8 +103,8 @@ func TestUpdateReviewAcceptsCookieAndIgnoresCacheFailure(t *testing.T) {
 }
 
 func TestUpdateReviewMapsAuthorizationAndDependencyErrors(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -112,7 +112,7 @@ func TestUpdateReviewMapsAuthorizationAndDependencyErrors(t *testing.T) {
 	}{
 		{name: "forbidden", err: review.ErrForbidden, want: http.StatusForbidden},
 		{name: "missing", err: review.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			updater := &reviewUpdater{item: review.Review{ID: reviewID, Author: userID}, err: tc.err}
@@ -130,8 +130,8 @@ func TestUpdateReviewMapsAuthorizationAndDependencyErrors(t *testing.T) {
 }
 
 func TestUpdateReviewRejectsInvalidAuthIDAndPayload(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := updateReviewHandler(t, &reviewUpdater{item: review.Review{ID: reviewID, Author: userID}}, users)
 	cases := []struct {
@@ -162,8 +162,8 @@ func TestUpdateReviewRejectsInvalidAuthIDAndPayload(t *testing.T) {
 }
 
 func TestUpdateReviewRejectsInactiveUserAndNullFields(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name  string
 		users map[string]user.User
@@ -188,8 +188,8 @@ func TestUpdateReviewRejectsInactiveUserAndNullFields(t *testing.T) {
 }
 
 func TestUpdateReviewAllowsEmptyPatchAndRejectsTrailingJSON(t *testing.T) {
-	reviewID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	reviewID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := updateReviewHandler(t, &reviewUpdater{item: review.Review{ID: reviewID, Author: userID}}, users)
 	for _, body := range []string{"{}", `{"rating":4} {}`} {

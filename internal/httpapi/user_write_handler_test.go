@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type profileUpdatingRepository struct{ *fakeUserRepository }
@@ -49,7 +49,7 @@ func (r *profileUpdatingRepository) Delete(_ context.Context, id string) error {
 }
 
 func TestUpdateUserProfileRequiresOwnershipAndUpdatesFields(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &profileUpdatingRepository{fakeUserRepository: &fakeUserRepository{users: map[string]user.User{
 		id.Hex(): {ID: id, Username: "Old Name", Email: "user@example.com", IsActive: true},
 	}}}
@@ -83,7 +83,7 @@ func TestUpdateUserProfileRejectsInvalidFields(t *testing.T) {
 }
 
 func TestUpdateUserProfileRejectsNullAndInactiveUsers(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &profileUpdatingRepository{fakeUserRepository: &fakeUserRepository{users: map[string]user.User{
 		id.Hex(): {ID: id, Username: "Inactive User", Email: "inactive@example.com", IsActive: false},
 	}}}
@@ -110,7 +110,7 @@ func TestUpdateUserProfileRejectsNullAndInactiveUsers(t *testing.T) {
 }
 
 func TestUpdateUserProfileRejectsNullBodyAndTrailingJSON(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &profileUpdatingRepository{fakeUserRepository: &fakeUserRepository{users: map[string]user.User{
 		id.Hex(): {ID: id, Username: "Valid User", Email: "valid@example.com", IsActive: true},
 	}}}
@@ -132,8 +132,8 @@ func TestUpdateUserProfileRejectsNullBodyAndTrailingJSON(t *testing.T) {
 }
 
 func TestUpdateUserProfileByIDEnforcesOwnershipAndAllowsAdmin(t *testing.T) {
-	ownerID := bson.NewObjectID()
-	targetID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
+	targetID := objectid.NewObjectID()
 	repo := &profileUpdatingRepository{fakeUserRepository: &fakeUserRepository{users: map[string]user.User{
 		ownerID.Hex():  {ID: ownerID, Username: "Owner", Email: "owner@example.com", IsActive: true},
 		targetID.Hex(): {ID: targetID, Username: "Target", Email: "target@example.com", IsActive: true},
@@ -170,7 +170,7 @@ func TestUpdateUserProfileByIDEnforcesOwnershipAndAllowsAdmin(t *testing.T) {
 }
 
 func TestUpdateUserProfileByIDRejectsMalformedIDBeforeAuthorization(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &profileUpdatingRepository{fakeUserRepository: &fakeUserRepository{users: map[string]user.User{
 		id.Hex(): {ID: id, Username: "Owner", Email: "owner-invalid-id@example.com", IsActive: true},
 	}}}

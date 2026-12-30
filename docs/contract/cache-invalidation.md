@@ -25,8 +25,8 @@ La eliminación usa Redis `SCAN` por lotes de 100 claves y `DEL`; no usa
 
 ## Garantías y límites
 
-- El usuario se deriva del JWT y el write Mongo se completa antes de invalidar.
-- Un error de Redis se registra y no revierte el write Mongo.
+- El usuario se deriva del JWT y el write PostgreSQL se completa antes de invalidar.
+- Un error de Redis se registra y no revierte el write PostgreSQL.
 - La invalidación está conectada únicamente a helpful/unhelpful en esta fase.
 - La creación, edición y borrado de reviews, y otros dominios de caché, quedan
   fuera de este slice.

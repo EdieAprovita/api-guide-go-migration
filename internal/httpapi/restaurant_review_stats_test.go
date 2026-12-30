@@ -3,13 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantStatsReviewRepository struct {
@@ -30,7 +30,7 @@ func (f restaurantStatsReviewRepository) GetStats(context.Context, string, strin
 }
 
 func TestRestaurantReviewStats(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandlerWithCatalogAndReview(fakeRepository{item: restaurant.Restaurant{ID: id}}, nil, nil, nil, nil, nil, nil, nil, nil, restaurantStatsReviewRepository{})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/"+id.Hex()+"/reviews/stats", nil))
@@ -40,7 +40,7 @@ func TestRestaurantReviewStats(t *testing.T) {
 }
 
 func TestRestaurantReviewStatsValidationAndErrors(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name    string
 		path    string
@@ -50,8 +50,8 @@ func TestRestaurantReviewStatsValidationAndErrors(t *testing.T) {
 	}{
 		{name: "invalid id", path: "/api/v1/restaurants/nope/reviews/stats", repo: fakeRepository{}, reviews: restaurantStatsReviewRepository{}, want: http.StatusBadRequest},
 		{name: "missing restaurant", path: "/api/v1/restaurants/" + id.Hex() + "/reviews/stats", repo: fakeRepository{}, reviews: restaurantStatsReviewRepository{}, want: http.StatusNotFound},
-		{name: "restaurant dependency failure", path: "/api/v1/restaurants/" + id.Hex() + "/reviews/stats", repo: fakeRepository{readyErr: errors.New("unused"), findErr: errors.New("mongo unavailable")}, reviews: restaurantStatsReviewRepository{}, want: http.StatusInternalServerError},
-		{name: "stats dependency failure", path: "/api/v1/restaurants/" + id.Hex() + "/reviews/stats", repo: fakeRepository{item: restaurant.Restaurant{ID: id}}, reviews: restaurantStatsReviewRepository{err: errors.New("mongo unavailable")}, want: http.StatusInternalServerError},
+		{name: "restaurant dependency failure", path: "/api/v1/restaurants/" + id.Hex() + "/reviews/stats", repo: fakeRepository{readyErr: errors.New("unused"), findErr: errors.New("postgres unavailable")}, reviews: restaurantStatsReviewRepository{}, want: http.StatusInternalServerError},
+		{name: "stats dependency failure", path: "/api/v1/restaurants/" + id.Hex() + "/reviews/stats", repo: fakeRepository{item: restaurant.Restaurant{ID: id}}, reviews: restaurantStatsReviewRepository{err: errors.New("postgres unavailable")}, want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := httptest.NewRecorder()

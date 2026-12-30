@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/geocode"
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantCreator struct {
@@ -34,7 +34,7 @@ func (f *restaurantCreator) Create(_ context.Context, item restaurant.Restaurant
 	if f.createErr != nil {
 		return restaurant.Restaurant{}, f.createErr
 	}
-	item.ID = bson.NewObjectID()
+	item.ID = objectid.NewObjectID()
 	item.CreatedAt = time.Now().UTC()
 	item.UpdatedAt = item.CreatedAt
 	f.created = item
@@ -57,7 +57,7 @@ func restaurantToken(t *testing.T, userID string) string {
 }
 
 func TestCreateRestaurantUsesJWTAuthor(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	repo := &restaurantCreator{}
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}}
 	h := newRestaurantCreateHandler(repo, users)
@@ -74,7 +74,7 @@ func TestCreateRestaurantUsesJWTAuthor(t *testing.T) {
 }
 
 func TestCreateRestaurantGeocodesAddressWhenLocationIsMissing(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	repo := &restaurantCreator{}
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}}
@@ -92,7 +92,7 @@ func TestCreateRestaurantGeocodesAddressWhenLocationIsMissing(t *testing.T) {
 }
 
 func TestCreateRestaurantAcceptsJWTCookie(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	repo := &restaurantCreator{}
 	h := newRestaurantCreateHandler(repo, &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/restaurants", strings.NewReader(`{"restaurantName":"Cookie Verde","address":"Av. Central 2","cuisine":["vegan"]}`))
@@ -106,7 +106,7 @@ func TestCreateRestaurantAcceptsJWTCookie(t *testing.T) {
 
 func TestCreateRestaurantRejectsInvalidBodyAndMissingAuth(t *testing.T) {
 	repo := &restaurantCreator{}
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	h := newRestaurantCreateHandler(repo, &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/restaurants", strings.NewReader(`{"restaurantName":"x","address":"A","cuisine":[]}`))
 	response := httptest.NewRecorder()
@@ -125,7 +125,7 @@ func TestCreateRestaurantRejectsInvalidBodyAndMissingAuth(t *testing.T) {
 
 func TestCreateRestaurantMapsConflict(t *testing.T) {
 	repo := &restaurantCreator{createErr: restaurant.ErrConflict}
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	h := newRestaurantCreateHandler(repo, &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/restaurants", strings.NewReader(`{"restaurantName":"Verde","address":"Av. Central 1","cuisine":["vegan"]}`))
 	request.Header.Set("Authorization", "Bearer "+restaurantToken(t, ownerID.Hex()))
@@ -137,7 +137,7 @@ func TestCreateRestaurantMapsConflict(t *testing.T) {
 }
 
 func TestCreateRestaurantRejectsMissingAndInactiveUsers(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	repo := &restaurantCreator{}
 	token := restaurantToken(t, ownerID.Hex())
 	for _, test := range []struct {
@@ -162,7 +162,7 @@ func TestCreateRestaurantRejectsMissingAndInactiveUsers(t *testing.T) {
 }
 
 func TestCreateRestaurantRejectsEmptyAddress(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}}
 	h := newRestaurantCreateHandler(&restaurantCreator{}, users)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/restaurants", strings.NewReader(`{"restaurantName":"Verde","address":"  ","cuisine":["vegan"]}`))

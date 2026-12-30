@@ -3,10 +3,10 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,9 +15,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/moderation"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func TestReviewReportValidation(t *testing.T) {
@@ -55,7 +52,7 @@ func (r *reportModerationRepository) Create(_ context.Context, item moderation.R
 	if !r.item.ID.IsZero() {
 		return moderation.Report{}, moderation.ErrDuplicate
 	}
-	item.ID, item.Status = bson.NewObjectID(), "open"
+	item.ID, item.Status = objectid.NewObjectID(), "open"
 	r.item = item
 	return item, nil
 }
@@ -66,7 +63,7 @@ func (r *reportModerationRepository) List(_ context.Context, status string, _, _
 	}
 	return []moderation.Report{}, 0, nil
 }
-func (r *reportModerationRepository) Resolve(_ context.Context, id bson.ObjectID, resolution moderation.Resolution) (moderation.Report, error) {
+func (r *reportModerationRepository) Resolve(_ context.Context, id objectid.ObjectID, resolution moderation.Resolution) (moderation.Report, error) {
 	if r.item.ID != id {
 		return moderation.Report{}, moderation.ErrNotFound
 	}
@@ -76,7 +73,7 @@ func (r *reportModerationRepository) Resolve(_ context.Context, id bson.ObjectID
 }
 
 func TestReviewReportHTTPFlowAndAdminPermission(t *testing.T) {
-	userID, adminID, reviewID := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
+	userID, adminID, reviewID := objectid.NewObjectID(), objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{
 		userID.Hex():  {ID: userID, IsActive: true},
 		adminID.Hex(): {ID: adminID, IsActive: true, IsAdmin: true},
@@ -119,63 +116,8 @@ func TestReviewReportHTTPFlowAndAdminPermission(t *testing.T) {
 	}
 }
 
-func TestReviewReportHTTPFlowWithMongo(t *testing.T) {
-	uri := os.Getenv("MONGODB_TEST_URI")
-	if uri == "" {
-		t.Skip("MONGODB_TEST_URI not set")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	client, err := mongo.Connect(options.Client().ApplyURI(uri))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Disconnect(context.Background())
-	database := "api_guide_review_http_test_" + bson.NewObjectID().Hex()
-	defer client.Database(database).Drop(context.Background())
-	reports := moderation.NewMongoRepositoryWithClient(client, database)
-	if err := reports.EnsureIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
-	userID, adminID, reviewID := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
-	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}, adminID.Hex(): {ID: adminID, IsActive: true, IsAdmin: true}}}
-	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client", AccessTTL: time.Minute})
-	userToken, _ := service.Issue(userID.Hex(), "user@example.com", "user")
-	adminToken, _ := service.Issue(adminID.Hex(), "admin@example.com", "admin")
-	handler := WithReviewReports(http.NotFoundHandler(), reports, reportReviewRepository{id: reviewID.Hex()}, users, service)
-	request := func(method, path, token, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, path, strings.NewReader(body))
-		r.Header.Set("Authorization", "Bearer "+token)
-		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, r)
-		return w
-	}
-	created := request(http.MethodPost, "/api/v1/reviews/"+reviewID.Hex()+"/reports", userToken, `{"reason":"spam"}`)
-	if created.Code != http.StatusCreated {
-		t.Fatalf("create status=%d body=%s", created.Code, created.Body)
-	}
-	if got := request(http.MethodPost, "/api/v1/reviews/"+reviewID.Hex()+"/reports", userToken, `{"reason":"spam"}`).Code; got != http.StatusConflict {
-		t.Fatalf("duplicate status=%d, want 409", got)
-	}
-	listed := request(http.MethodGet, reviewReportsPath, adminToken, "")
-	var body struct {
-		Data []moderation.Report `json:"data"`
-	}
-	if listed.Code != http.StatusOK || json.Unmarshal(listed.Body.Bytes(), &body) != nil || len(body.Data) != 1 {
-		t.Fatalf("list status=%d body=%s reports=%d", listed.Code, listed.Body, len(body.Data))
-	}
-	resolved := request(http.MethodPatch, reviewReportsPath+"/"+body.Data[0].ID.Hex(), adminToken, `{"status":"resolved","note":"checked"}`)
-	if resolved.Code != http.StatusOK {
-		t.Fatalf("resolve status=%d body=%s", resolved.Code, resolved.Body)
-	}
-	resolvedList := request(http.MethodGet, reviewReportsPath+"?status=resolved", adminToken, "")
-	if json.Unmarshal(resolvedList.Body.Bytes(), &body) != nil || len(body.Data) != 1 || len(body.Data[0].History) != 1 {
-		t.Fatalf("resolved history body=%s", resolvedList.Body)
-	}
-}
-
-func mustObjectID(value string) bson.ObjectID {
-	id, _ := bson.ObjectIDFromHex(value)
+func mustObjectID(value string) objectid.ObjectID {
+	id, _ := objectid.ObjectIDFromHex(value)
 	return id
 }
 

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantUpdater struct {
@@ -34,7 +34,7 @@ func (f *restaurantUpdater) Update(_ context.Context, id string, patch restauran
 		return restaurant.Restaurant{}, f.err
 	}
 	f.patch = patch
-	f.item.ID, _ = bson.ObjectIDFromHex(id)
+	f.item.ID, _ = objectid.ObjectIDFromHex(id)
 	if patch.RestaurantName != nil {
 		f.item.RestaurantName = *patch.RestaurantName
 	}
@@ -58,8 +58,8 @@ func restaurantUpdateHandler(t *testing.T, restaurants restaurant.Repository, us
 }
 
 func TestUpdateRestaurantUsesAdminJWTAndPartialPatch(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	adminID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	adminID := objectid.NewObjectID()
 	updater := &restaurantUpdater{item: restaurant.Restaurant{ID: restaurantID, RestaurantName: "Viejo"}}
 	users := &fakeUserRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsActive: true, IsAdmin: true}}}
 	h := restaurantUpdateHandler(t, updater, users)
@@ -73,8 +73,8 @@ func TestUpdateRestaurantUsesAdminJWTAndPartialPatch(t *testing.T) {
 }
 
 func TestUpdateRestaurantMapsErrors(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	adminID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	adminID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsActive: true}}}
 	for _, tc := range []struct {
 		name string
@@ -83,7 +83,7 @@ func TestUpdateRestaurantMapsErrors(t *testing.T) {
 	}{
 		{name: "conflict", err: restaurant.ErrConflict, want: http.StatusConflict},
 		{name: "missing", err: restaurant.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := restaurantUpdateHandler(t, &restaurantUpdater{item: restaurant.Restaurant{ID: restaurantID}, err: tc.err}, users)
@@ -99,8 +99,8 @@ func TestUpdateRestaurantMapsErrors(t *testing.T) {
 }
 
 func TestUpdateRestaurantRejectsNonAdminAndInvalidPayload(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := restaurantUpdateHandler(t, &restaurantUpdater{item: restaurant.Restaurant{ID: restaurantID}}, users)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/restaurants/"+restaurantID.Hex(), strings.NewReader(`{"rating":4}`))
@@ -110,7 +110,7 @@ func TestUpdateRestaurantRejectsNonAdminAndInvalidPayload(t *testing.T) {
 	if res.Code != http.StatusForbidden {
 		t.Fatalf("non-admin status=%d want=%d", res.Code, http.StatusForbidden)
 	}
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	users.users[adminID.Hex()] = user.User{ID: adminID, IsActive: true, IsAdmin: true}
 	for _, body := range []string{`{"rating":6}`, `{"author":"spoofed"}`, `{"rating":null}`} {
 		req = httptest.NewRequest(http.MethodPut, "/api/v1/restaurants/"+restaurantID.Hex(), strings.NewReader(body))
@@ -124,7 +124,7 @@ func TestUpdateRestaurantRejectsNonAdminAndInvalidPayload(t *testing.T) {
 }
 
 func TestUpdateRestaurantRejectsMissingAuthAndInvalidID(t *testing.T) {
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsActive: true, IsAdmin: true}}}
 	h := restaurantUpdateHandler(t, &restaurantUpdater{}, users)
 	res := httptest.NewRecorder()

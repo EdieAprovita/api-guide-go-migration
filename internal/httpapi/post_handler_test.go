@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/post"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakePostRepository struct {
@@ -57,7 +57,7 @@ func postHandler(repo post.Repository) http.Handler {
 }
 
 func TestPostByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
 	postHandler(fakePostRepository{item: post.Post{ID: id, Text: "Hola", Likes: []post.Like{}, Comments: []post.Comment{}}}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/posts/"+id.Hex(), nil))
 	if res.Code != http.StatusOK {
@@ -72,7 +72,7 @@ func TestPostByIDValidationAndNotFound(t *testing.T) {
 		want int
 	}{
 		{name: "invalid id", path: "/api/v1/posts/nope", want: http.StatusNotFound},
-		{name: "missing document", path: "/api/v1/posts/" + bson.NewObjectID().Hex(), want: http.StatusNotFound},
+		{name: "missing document", path: "/api/v1/posts/" + objectid.NewObjectID().Hex(), want: http.StatusNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -85,16 +85,16 @@ func TestPostByIDValidationAndNotFound(t *testing.T) {
 }
 
 func TestPostByIDDependencyFailure(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
-	postHandler(fakePostRepository{findErr: errors.New("mongo unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/posts/"+id.Hex(), nil))
+	postHandler(fakePostRepository{findErr: errors.New("postgres unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/posts/"+id.Hex(), nil))
 	if res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)
 	}
 }
 
 func TestPostByIDNotModified(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := postHandler(fakePostRepository{item: post.Post{ID: id, Text: "Hola", Likes: []post.Like{}, Comments: []post.Comment{}}})
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/posts/"+id.Hex(), nil))

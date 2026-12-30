@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"io"
 	"net/http"
 	"net/mail"
@@ -30,11 +31,11 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/sanctuary"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type Handler struct {
+	handler              http.Handler
 	startedAt            time.Time
 	restaurants          restaurant.Repository
 	businesses           business.Repository
@@ -57,6 +58,16 @@ type Handler struct {
 	cacheMonitorCancel context.CancelFunc
 	cacheMonitoring    bool
 	geocoder           geocode.Geocoder
+	healthDependencies []healthDependency
+}
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.handler.ServeHTTP(w, r)
+}
+
+type healthDependency struct {
+	name  string
+	check func(context.Context) error
 }
 
 type AuthDependencies struct {
@@ -77,6 +88,15 @@ func WithSecureCookies(handler http.Handler, secure bool) http.Handler {
 		ctx := context.WithValue(r.Context(), secureCookiesContextKey{}, secure)
 		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func WithHealthDependency(handler http.Handler, name string, check func(context.Context) error) http.Handler {
+	h, ok := handler.(*Handler)
+	if !ok || name == "" || check == nil {
+		return handler
+	}
+	h.healthDependencies = append(h.healthDependencies, healthDependency{name: name, check: check})
+	return h
 }
 
 type CacheAdmin interface {
@@ -244,9 +264,10 @@ func newHandlerWithReview(restaurants restaurant.Repository, businessRepo busine
 		mux.ServeHTTP(w, r)
 	}))
 	if h.cacheReader != nil {
-		return h.withReadCache(root)
+		root = h.withReadCache(root)
 	}
-	return root
+	h.handler = root
+	return h
 }
 
 func (h *Handler) professionByID(w http.ResponseWriter, r *http.Request) {
@@ -267,7 +288,7 @@ func (h *Handler) professionByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Profession ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -322,7 +343,7 @@ func (h *Handler) reviewByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Review ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid review ID format")
 		return
 	}
@@ -376,7 +397,7 @@ func (h *Handler) postByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Post ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -423,7 +444,7 @@ func (h *Handler) professionalProfileByID(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "Profession Profile ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -470,7 +491,7 @@ func (h *Handler) sanctuaryByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Sanctuary ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -525,7 +546,7 @@ func (h *Handler) recipeByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Recipe ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -576,7 +597,7 @@ func (h *Handler) recipeReviewStats(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Recipe ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -617,7 +638,7 @@ func (h *Handler) recipeReviews(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Recipe ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -677,7 +698,7 @@ func (h *Handler) marketByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Market ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -716,7 +737,7 @@ func (h *Handler) marketReviews(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Market ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -776,7 +797,7 @@ func (h *Handler) marketReviewStats(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Market ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -821,7 +842,7 @@ func (h *Handler) doctorByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Doctor ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -880,7 +901,7 @@ func (h *Handler) businessByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Business ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusNotFound, "Invalid ID format")
 		return
 	}
@@ -922,9 +943,17 @@ func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) ready(w http.ResponseWriter, r *http.Request) {
-	if err := h.restaurants.Ready(r.Context()); err != nil {
+	ctx, cancel := context.WithTimeout(r.Context(), dependencyTimeout)
+	defer cancel()
+	if err := h.restaurants.Ready(ctx); err != nil {
 		writeError(w, http.StatusServiceUnavailable, "service unavailable")
 		return
+	}
+	for _, dependency := range h.healthDependencies {
+		if err := dependency.check(ctx); err != nil {
+			writeError(w, http.StatusServiceUnavailable, "service unavailable")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ready"})
 }
@@ -933,12 +962,22 @@ func (h *Handler) deepHealth(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), dependencyTimeout)
 	defer cancel()
 
-	mongoConnected := h.restaurants != nil && h.restaurants.Ready(ctx) == nil
+	storeConnected := h.restaurants != nil && h.restaurants.Ready(ctx) == nil
 	status := "degraded"
 	responseStatus := http.StatusServiceUnavailable
-	if mongoConnected {
+	services := make(map[string]bool, len(h.healthDependencies)+1)
+	services["postgres"] = storeConnected
+	if storeConnected {
 		status = "healthy"
 		responseStatus = http.StatusOK
+	}
+	for _, dependency := range h.healthDependencies {
+		connected := dependency.check(ctx) == nil
+		services[dependency.name] = connected
+		if !connected {
+			status = "degraded"
+			responseStatus = http.StatusServiceUnavailable
+		}
 	}
 
 	var memory runtime.MemStats
@@ -952,7 +991,7 @@ func (h *Handler) deepHealth(w http.ResponseWriter, r *http.Request) {
 		"status":    status,
 		"timestamp": time.Now().UTC().Format(time.RFC3339Nano),
 		"uptime":    fmt.Sprintf("%d minutes", minutes),
-		"services":  map[string]bool{"mongodb": mongoConnected},
+		"services":  services,
 		"memory": map[string]string{
 			// runtime.MemStats.Sys is the portable approximation used for the rss contract.
 			"rss":       formatMemoryMB(memory.Sys),
@@ -1194,7 +1233,7 @@ func (h *Handler) restaurantByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Restaurant ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -1254,7 +1293,7 @@ func (h *Handler) restaurantReviewStats(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "Restaurant ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -1299,7 +1338,7 @@ func (h *Handler) restaurantReviews(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Restaurant ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,7 +15,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/sanctuary"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type catalogDoctorReviewRepo struct {
@@ -59,8 +59,8 @@ func (r catalogSanctuaryReviewRepo) FindByID(context.Context, string) (sanctuary
 func (r catalogSanctuaryReviewRepo) Ready(context.Context) error { return nil }
 
 func TestCatalogReviewCreationUsesJWTForAllCatalogEntities(t *testing.T) {
-	id := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	id := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	cases := []struct {
 		name       string
@@ -106,7 +106,7 @@ func testReviewAuthService(t *testing.T) *auth.Service {
 }
 
 func TestCatalogReviewCreationRejectsInvalidAndMissingEntity(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	service := testReviewAuthService(t)
 	h := NewHandlerWithCatalogAndReviewAndAuth(
@@ -116,7 +116,7 @@ func TestCatalogReviewCreationRejectsInvalidAndMissingEntity(t *testing.T) {
 	)
 
 	missing := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/doctors/"+bson.NewObjectID().Hex()+"/reviews", strings.NewReader(`{"rating":5,"title":"Excelente lugar","content":"Regresaría sin dudarlo"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/doctors/"+objectid.NewObjectID().Hex()+"/reviews", strings.NewReader(`{"rating":5,"title":"Excelente lugar","content":"Regresaría sin dudarlo"}`))
 	req.Header.Set("Authorization", "Bearer "+reviewCreateToken(t, userID.Hex()))
 	h.ServeHTTP(missing, req)
 	if missing.Code != http.StatusNotFound {

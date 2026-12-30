@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,10 +13,9 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
-type savedRecipeCatalog struct{ id bson.ObjectID }
+type savedRecipeCatalog struct{ id objectid.ObjectID }
 
 func (r savedRecipeCatalog) FindByID(_ context.Context, id string) (recipe.Recipe, error) {
 	if id != r.id.Hex() {
@@ -26,7 +26,7 @@ func (r savedRecipeCatalog) FindByID(_ context.Context, id string) (recipe.Recip
 func (savedRecipeCatalog) Ready(context.Context) error { return nil }
 
 func TestSavedRecipesHTTPFlowIsIdempotentAndUserScoped(t *testing.T) {
-	ownerID, otherID, recipeID := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
+	ownerID, otherID, recipeID := objectid.NewObjectID(), objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}, otherID.Hex(): {ID: otherID, IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client", AccessTTL: time.Minute})
 	ownerToken, _ := service.Issue(ownerID.Hex(), "owner@example.com", "user")
@@ -41,7 +41,7 @@ func TestSavedRecipesHTTPFlowIsIdempotentAndUserScoped(t *testing.T) {
 		return w
 	}
 	body := `{"recipeId":"` + recipeID.Hex() + `"}`
-	missingBody := `{"recipeId":"` + bson.NewObjectID().Hex() + `"}`
+	missingBody := `{"recipeId":"` + objectid.NewObjectID().Hex() + `"}`
 	if got := request(http.MethodPost, savedRecipesPath, ownerToken, missingBody).Code; got != http.StatusNotFound {
 		t.Fatalf("missing recipe status=%d, want 404", got)
 	}

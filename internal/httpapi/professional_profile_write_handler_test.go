@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/professionalprofile"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type profileWriteRepository struct {
@@ -29,7 +29,7 @@ func (r *profileWriteRepository) List(context.Context) ([]professionalprofile.Pr
 func (r *profileWriteRepository) Ready(context.Context) error { return nil }
 func (r *profileWriteRepository) Create(_ context.Context, item professionalprofile.ProfessionalProfile) (professionalprofile.ProfessionalProfile, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.item = item
 	return item, nil
@@ -60,7 +60,7 @@ func profileWriteHandler(t *testing.T, repo *profileWriteRepository, current use
 }
 
 func TestProfessionalProfileCRUDUsesProfessionalRole(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &profileWriteRepository{}
 	service, h := profileWriteHandler(t, repo, user.User{ID: userID, IsActive: true, Role: "professional"})
 	token, _ := service.Issue(userID.Hex(), "professional@example.com", "professional")
@@ -79,7 +79,7 @@ func TestProfessionalProfileCRUDUsesProfessionalRole(t *testing.T) {
 		t.Fatalf("update status=%d item=%+v", res.Code, repo.item)
 	}
 
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	service, h = profileWriteHandler(t, repo, user.User{ID: adminID, IsActive: true, Role: "professional", IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "professional")
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/professionalProfile/"+repo.item.ID.Hex(), nil)
@@ -92,7 +92,7 @@ func TestProfessionalProfileCRUDUsesProfessionalRole(t *testing.T) {
 }
 
 func TestProfessionalProfileRequiresProfessionalRole(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := profileWriteHandler(t, &profileWriteRepository{}, user.User{ID: userID, IsActive: true, Role: "user"})
 	token, _ := service.Issue(userID.Hex(), "user@example.com", "user")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/professionalProfile", strings.NewReader(`{}`))
@@ -105,8 +105,8 @@ func TestProfessionalProfileRequiresProfessionalRole(t *testing.T) {
 }
 
 func TestProfessionalProfileUpdateRejectsAnotherOwner(t *testing.T) {
-	ownerID, otherID := bson.NewObjectID(), bson.NewObjectID()
-	profileID := bson.NewObjectID()
+	ownerID, otherID := objectid.NewObjectID(), objectid.NewObjectID()
+	profileID := objectid.NewObjectID()
 	repo := &profileWriteRepository{item: professionalprofile.ProfessionalProfile{ID: profileID, User: ownerID}}
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	other := user.User{ID: otherID, IsActive: true, Role: "professional"}

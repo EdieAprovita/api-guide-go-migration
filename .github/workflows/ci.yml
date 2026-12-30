@@ -14,6 +14,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  postgres:
+    name: PostgreSQL and fresh API verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+      - name: Check schema constraints
+        env: &postgres-env
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: sh scripts/postgres-p0-check.sh
+      - name: Check migration runner
+        env: *postgres-env
+        run: sh scripts/postgres-p1-check.sh
+      - name: Check PostgreSQL repositories
+        env: *postgres-env
+        run: sh scripts/postgres-p3-check.sh
+      - name: Smoke API on a fresh PostgreSQL database
+        env: *postgres-env
+        run: sh scripts/postgres-fresh-check.sh
+
   verify:
     name: Local verification
     runs-on: ubuntu-24.04
@@ -21,25 +66,20 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.2'
-
-      - name: Run local verification suite
+      - name: Verify Go, scripts, and OpenAPI
         run: sh scripts/verify-local.sh
-
       - name: Run Go race tests
         run: go test -race ./...

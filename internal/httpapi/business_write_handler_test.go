@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,13 +11,15 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/business"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
-type businessCreator struct{ created business.Business }
+type businessCreator struct {
+	created   business.Business
+	deleteErr error
+}
 
 func (f *businessCreator) Create(_ context.Context, item business.Business) (business.Business, error) {
-	item.ID = bson.NewObjectID()
+	item.ID = objectid.NewObjectID()
 	f.created = item
 	return item, nil
 }
@@ -34,6 +37,9 @@ func (f *businessCreator) Update(_ context.Context, _ string, patch business.Upd
 	return f.created, nil
 }
 func (f *businessCreator) Delete(context.Context, string) (business.Business, error) {
+	if f.deleteErr != nil {
+		return business.Business{}, f.deleteErr
+	}
 	return f.created, nil
 }
 
@@ -43,7 +49,7 @@ func businessCreateHandler(repo *businessCreator, users user.Repository) http.Ha
 }
 
 func TestCreateBusinessUsesJWTAuthor(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	repo := &businessCreator{}
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
@@ -65,7 +71,7 @@ func TestCreateBusinessUsesJWTAuthor(t *testing.T) {
 }
 
 func TestCreateBusinessRejectsInvalidBody(t *testing.T) {
-	ownerID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true}}}
 	h := businessCreateHandler(&businessCreator{}, users)
 	res := httptest.NewRecorder()
@@ -76,8 +82,8 @@ func TestCreateBusinessRejectsInvalidBody(t *testing.T) {
 }
 
 func TestUpdateAndDeleteBusinessRequireAdmin(t *testing.T) {
-	ownerID := bson.NewObjectID()
-	businessID := bson.NewObjectID()
+	ownerID := objectid.NewObjectID()
+	businessID := objectid.NewObjectID()
 	repo := &businessCreator{created: business.Business{ID: businessID, NamePlace: "Antes"}}
 	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true, IsAdmin: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
@@ -99,5 +105,25 @@ func TestUpdateAndDeleteBusinessRequireAdmin(t *testing.T) {
 	h.ServeHTTP(res, remove)
 	if res.Code != http.StatusOK {
 		t.Fatalf("delete status=%d", res.Code)
+	}
+}
+
+func TestDeleteBusinessWithRelatedDataReturnsConflict(t *testing.T) {
+	ownerID := objectid.NewObjectID()
+	businessID := objectid.NewObjectID()
+	repo := &businessCreator{created: business.Business{ID: businessID}, deleteErr: business.ErrConflict}
+	users := &fakeUserRepository{users: map[string]user.User{ownerID.Hex(): {ID: ownerID, IsActive: true, IsAdmin: true}}}
+	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
+	token, err := service.Issue(ownerID.Hex(), "admin@example.com", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlerWithCatalogAndReviewAndAuth(fakeRepository{}, repo, nil, nil, nil, nil, nil, nil, nil, nil, users, service)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/businesses/"+businessID.Hex(), nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, req)
+	if res.Code != http.StatusConflict {
+		t.Fatalf("delete status = %d, want %d; body=%s", res.Code, http.StatusConflict, res.Body.String())
 	}
 }

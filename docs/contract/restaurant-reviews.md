@@ -8,4 +8,4 @@ con `-` para ordenar de forma descendente). La respuesta conserva el envelope
 `{success:true,data,pagination}` de Express y la paginación compatible.
 
 El filtro consulta tanto `entity` como el campo legacy `restaurant`, siempre que
-`entityType` sea `Restaurant`. MongoDB continúa siendo la fuente de verdad.
+`entityType` sea `Restaurant`. PostgreSQL continúa siendo la fuente de verdad.

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantReviewCreator struct {
@@ -46,7 +46,7 @@ func (f *restaurantReviewCreator) Create(_ context.Context, item review.Review) 
 	}
 	f.created = item
 	if f.created.ID.IsZero() {
-		f.created.ID = bson.NewObjectID()
+		f.created.ID = objectid.NewObjectID()
 	}
 	return f.created, nil
 }
@@ -68,8 +68,8 @@ func reviewCreateToken(t *testing.T, userID string) string {
 }
 
 func TestCreateRestaurantReviewUsesJWTAndSetsCanonicalFields(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	reviews := &restaurantReviewCreator{}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := reviewCreateHandler(t, reviews, fakeRepository{item: restaurant.Restaurant{ID: restaurantID}}, users)
@@ -90,8 +90,8 @@ func TestCreateRestaurantReviewUsesJWTAndSetsCanonicalFields(t *testing.T) {
 }
 
 func TestCreateRestaurantReviewAcceptsCookieAndDoesNotFailWhenCacheInvalidationFails(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	reviews := &restaurantReviewCreator{}
 	invalidator := &reviewCreateInvalidator{err: errors.New("redis unavailable")}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
@@ -106,8 +106,8 @@ func TestCreateRestaurantReviewAcceptsCookieAndDoesNotFailWhenCacheInvalidationF
 }
 
 func TestCreateRestaurantReviewRejectsNonPost(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := reviewCreateHandler(t, &restaurantReviewCreator{}, fakeRepository{item: restaurant.Restaurant{ID: restaurantID}}, users)
 	res := httptest.NewRecorder()
@@ -118,7 +118,7 @@ func TestCreateRestaurantReviewRejectsNonPost(t *testing.T) {
 }
 
 func TestCreateRestaurantReviewRejectsUnauthenticatedAndInvalidBody(t *testing.T) {
-	restaurantID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{}}
 	h := reviewCreateHandler(t, &restaurantReviewCreator{}, fakeRepository{item: restaurant.Restaurant{ID: restaurantID}}, users)
 
@@ -128,7 +128,7 @@ func TestCreateRestaurantReviewRejectsUnauthenticatedAndInvalidBody(t *testing.T
 		t.Fatalf("missing auth status = %d, want %d", res.Code, http.StatusUnauthorized)
 	}
 
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	users.users[userID.Hex()] = user.User{ID: userID, IsActive: true}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/restaurants/"+restaurantID.Hex()+"/reviews", strings.NewReader(`{"rating":5,"title":"x","content":"short","unknown":true}`))
 	req.Header.Set("Authorization", "Bearer "+reviewCreateToken(t, userID.Hex()))
@@ -140,8 +140,8 @@ func TestCreateRestaurantReviewRejectsUnauthenticatedAndInvalidBody(t *testing.T
 }
 
 func TestCreateRestaurantReviewRejectsNullOptionalFieldsAndTrailingJSON(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := reviewCreateHandler(t, &restaurantReviewCreator{}, fakeRepository{item: restaurant.Restaurant{ID: restaurantID}}, users)
 	for _, body := range []string{
@@ -160,8 +160,8 @@ func TestCreateRestaurantReviewRejectsNullOptionalFieldsAndTrailingJSON(t *testi
 }
 
 func TestCreateRestaurantReviewMapsEntityAndDuplicateErrors(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	payload := `{"rating":4,"title":"Muy buen sitio","content":"La comida fue muy buena"}`
 	for _, tc := range []struct {
@@ -170,7 +170,7 @@ func TestCreateRestaurantReviewMapsEntityAndDuplicateErrors(t *testing.T) {
 		want int
 	}{
 		{name: "duplicate", err: review.ErrConflict, want: http.StatusConflict},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := reviewCreateHandler(t, &restaurantReviewCreator{createErr: tc.err}, fakeRepository{item: restaurant.Restaurant{ID: restaurantID}}, users)
@@ -186,8 +186,8 @@ func TestCreateRestaurantReviewMapsEntityAndDuplicateErrors(t *testing.T) {
 }
 
 func TestCreateRestaurantReviewRejectsMissingOrInactiveRestaurantUser(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name  string
 		users map[string]user.User

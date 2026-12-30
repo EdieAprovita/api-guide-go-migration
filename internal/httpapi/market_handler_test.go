@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,7 +12,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/doctor"
 	"github.com/eacm/api-guide-go-migration/internal/market"
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeMarketRepository struct {
@@ -56,7 +56,7 @@ func TestMarketList(t *testing.T) {
 }
 
 func TestMarketByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandlerWithCatalogAndMarket(fakeRepository{}, nil, nil, fakeMarketRepository{item: market.Market{ID: id, MarketName: "Mercado Verde"}})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/markets/"+id.Hex(), nil))
@@ -72,7 +72,7 @@ func TestMarketByIDValidationAndNotFound(t *testing.T) {
 		status int
 	}{
 		{"/api/v1/markets/not-an-object-id", http.StatusNotFound},
-		{"/api/v1/markets/" + bson.NewObjectID().Hex(), http.StatusNotFound},
+		{"/api/v1/markets/" + objectid.NewObjectID().Hex(), http.StatusNotFound},
 	} {
 		res := httptest.NewRecorder()
 		h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, test.path, nil))

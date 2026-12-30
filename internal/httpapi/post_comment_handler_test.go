@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,14 +12,13 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/post"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type postCommentRepository struct {
 	item        post.Post
 	comments    []post.Comment
 	commentErr  error
-	commentedBy bson.ObjectID
+	commentedBy objectid.ObjectID
 }
 
 func (f *postCommentRepository) FindByID(context.Context, string) (post.Post, error) {
@@ -34,19 +34,19 @@ func (f *postCommentRepository) Comment(_ context.Context, _ string, userID stri
 	if f.commentErr != nil {
 		return nil, f.commentErr
 	}
-	f.commentedBy, _ = bson.ObjectIDFromHex(userID)
+	f.commentedBy, _ = objectid.ObjectIDFromHex(userID)
 	f.comments = append(f.comments, comment)
 	return f.comments, nil
 }
 
-func postCommentHandler(t *testing.T, repo *postCommentRepository, userID bson.ObjectID, users user.Repository) http.Handler {
+func postCommentHandler(t *testing.T, repo *postCommentRepository, userID objectid.ObjectID, users user.Repository) http.Handler {
 	t.Helper()
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	return NewHandlerWithCatalogAndReviewAndAuth(nil, nil, nil, nil, nil, nil, nil, nil, repo, nil, users, service)
 }
 
 func TestCommentPostUsesJWTUserAndStrictFields(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	repo := &postCommentRepository{item: post.Post{ID: postID}}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := postCommentHandler(t, repo, userID, users)
@@ -63,7 +63,7 @@ func TestCommentPostUsesJWTUserAndStrictFields(t *testing.T) {
 }
 
 func TestCommentPostAcceptsCookieAndMapsErrors(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	for _, tc := range []struct {
 		name string
@@ -71,7 +71,7 @@ func TestCommentPostAcceptsCookieAndMapsErrors(t *testing.T) {
 		want int
 	}{
 		{name: "missing post", err: post.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := postCommentHandler(t, &postCommentRepository{item: post.Post{ID: postID}, commentErr: tc.err}, userID, users)
@@ -87,7 +87,7 @@ func TestCommentPostAcceptsCookieAndMapsErrors(t *testing.T) {
 }
 
 func TestCommentPostRejectsAuthMethodAndPayloadErrors(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	for _, tc := range []struct {
 		name   string

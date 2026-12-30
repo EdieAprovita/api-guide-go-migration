@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/profession"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type professionWriteRepository struct{ item profession.Profession }
@@ -27,7 +27,7 @@ func (r *professionWriteRepository) List(context.Context) ([]profession.Professi
 func (r *professionWriteRepository) Ready(context.Context) error { return nil }
 func (r *professionWriteRepository) Create(_ context.Context, item profession.Profession) (profession.Profession, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.item = item
 	return item, nil
@@ -61,7 +61,7 @@ func professionWriteHandler(t *testing.T, repo *professionWriteRepository, curre
 }
 
 func TestProfessionCRUDUsesJWTAndAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &professionWriteRepository{}
 	service, h := professionWriteHandler(t, repo, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "profession@example.com", "user")
@@ -81,8 +81,8 @@ func TestProfessionCRUDUsesJWTAndAdmin(t *testing.T) {
 		t.Fatalf("create status=%d item=%+v", res.Code, repo.item)
 	}
 
-	adminID := bson.NewObjectID()
-	repo.item.ID = bson.NewObjectID()
+	adminID := objectid.NewObjectID()
+	repo.item.ID = objectid.NewObjectID()
 	service, h = professionWriteHandler(t, repo, user.User{ID: adminID, IsActive: true, IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "admin")
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/professions/"+repo.item.ID.Hex(), strings.NewReader(`{"specialty":"Panadería"}`))
@@ -103,8 +103,8 @@ func TestProfessionCRUDUsesJWTAndAdmin(t *testing.T) {
 }
 
 func TestProfessionUpdateRejectsNonAdminAndInvalidID(t *testing.T) {
-	id := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	id := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := professionWriteHandler(t, &professionWriteRepository{item: profession.Profession{ID: id}}, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "user@example.com", "user")
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/professions/"+id.Hex(), strings.NewReader(`{"specialty":"x"}`))
@@ -115,7 +115,7 @@ func TestProfessionUpdateRejectsNonAdminAndInvalidID(t *testing.T) {
 		t.Fatalf("non-admin status=%d", res.Code)
 	}
 
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	service, h = professionWriteHandler(t, &professionWriteRepository{}, user.User{ID: adminID, IsActive: true, IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "admin")
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/professions/not-an-id", nil)

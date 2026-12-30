@@ -17,8 +17,8 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/httpapi"
 	"github.com/eacm/api-guide-go-migration/internal/market"
 	"github.com/eacm/api-guide-go-migration/internal/moderation"
-	"github.com/eacm/api-guide-go-migration/internal/mongodb"
 	"github.com/eacm/api-guide-go-migration/internal/post"
+	"github.com/eacm/api-guide-go-migration/internal/postgres"
 	"github.com/eacm/api-guide-go-migration/internal/profession"
 	"github.com/eacm/api-guide-go-migration/internal/professionalprofile"
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
@@ -37,86 +37,44 @@ func main() {
 
 	root, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-
-	mongoClient, err := mongodb.NewClient(cfg.MongoURI, cfg.MongoTimeout)
+	postgresCtx, cancelPostgres := context.WithTimeout(context.Background(), cfg.PostgresTimeout)
+	postgresPool, err := postgres.NewPool(postgresCtx, cfg.PostgresURL)
+	cancelPostgres()
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("connect PostgreSQL: %v", err)
 	}
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
-		defer cancel()
-		if err := mongoClient.Disconnect(ctx); err != nil {
-			log.Printf("mongo disconnect: %v", err)
-		}
-	}()
-	var tokenStore auth.Store
+	defer postgresPool.Close()
+
+	restaurantRepo := restaurant.NewPostgresRepository(postgresPool)
+	businessRepo := business.NewPostgresRepository(postgresPool)
+	doctorRepo := doctor.NewPostgresRepository(postgresPool)
+	marketRepo := market.NewPostgresRepository(postgresPool)
+	recipeRepo := recipe.NewPostgresRepository(postgresPool)
+	sanctuaryRepo := sanctuary.NewPostgresRepository(postgresPool)
+	professionRepo := profession.NewPostgresRepository(postgresPool)
+	profileRepo := professionalprofile.NewPostgresRepository(postgresPool)
+	postRepo := post.NewPostgresRepository(postgresPool)
+	reviewRepo := review.NewPostgresRepository(postgresPool)
+	userRepo := user.NewPostgresRepository(postgresPool)
+	savedRepo := saved.NewPostgresRepository(postgresPool)
+	moderationRepo := moderation.NewPostgresRepository(postgresPool)
+
 	var redisStore *auth.RedisStore
 	var cacheInvalidator review.CacheInvalidator
 	if cfg.JWTRefreshSecret != "" {
 		redisStore = auth.NewRedisStore(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisDB)
-		pingCtx, cancel := context.WithTimeout(context.Background(), cfg.MongoTimeout)
-		err := redisStore.Ping(pingCtx)
-		cancel()
-		if err != nil {
-			log.Fatalf("redis unavailable: %v", err)
-		}
-		tokenStore = redisStore
+		defer redisStore.Close()
 		cacheInvalidator = review.NewRedisCacheInvalidator(redisStore)
-		defer func() {
-			if err := redisStore.Close(); err != nil {
-				log.Printf("redis close: %v", err)
-			}
-		}()
 	}
 
-	restaurantRepo := restaurant.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	indexCtx, cancel := context.WithTimeout(context.Background(), cfg.MongoTimeout)
-	if err := restaurantRepo.EnsureIndexes(indexCtx); err != nil {
-		cancel()
-		log.Fatalf("ensure restaurant indexes: %v", err)
-	}
-	cancel()
-	businessRepo := business.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	doctorRepo := doctor.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	marketRepo := market.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	recipeRepo := recipe.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	professionRepo := profession.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	sanctuaryRepo := sanctuary.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	for _, item := range []struct {
-		name string
-		repo interface{ EnsureIndexes(context.Context) error }
-	}{{"business", businessRepo}, {"doctor", doctorRepo}, {"market", marketRepo}, {"profession", professionRepo}, {"sanctuary", sanctuaryRepo}} {
-		indexCtx, cancel := context.WithTimeout(context.Background(), cfg.MongoTimeout)
-		err := item.repo.EnsureIndexes(indexCtx)
-		cancel()
-		if err != nil {
-			log.Fatalf("ensure %s indexes: %v", item.name, err)
-		}
-	}
-	profileRepo := professionalprofile.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	postRepo := post.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	reviewRepo := review.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	indexCtx, cancel = context.WithTimeout(context.Background(), cfg.MongoTimeout)
-	if err := reviewRepo.EnsureIndexes(indexCtx); err != nil {
-		cancel()
-		log.Fatalf("ensure review indexes: %v", err)
-	}
-	cancel()
-	userRepo := user.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	indexCtx, cancel = context.WithTimeout(context.Background(), cfg.MongoTimeout)
-	if err := userRepo.EnsureIndexes(indexCtx); err != nil {
-		cancel()
-		log.Fatalf("ensure user indexes: %v", err)
-	}
-	cancel()
-	savedRepo := saved.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	indexCtx, cancel = context.WithTimeout(context.Background(), cfg.MongoTimeout)
-	if err := savedRepo.EnsureIndexes(indexCtx); err != nil {
-		cancel()
-		log.Fatalf("ensure saved restaurant indexes: %v", err)
-	}
-	cancel()
-	authService := auth.NewService(auth.Config{Secret: cfg.JWTSecret, RefreshSecret: cfg.JWTRefreshSecret, Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, AccessTTL: cfg.JWTAccessTTL, RefreshTTL: cfg.JWTRefreshTTL}, tokenStore)
+	authService := auth.NewService(auth.Config{
+		Secret:        cfg.JWTSecret,
+		RefreshSecret: cfg.JWTRefreshSecret,
+		Issuer:        cfg.JWTIssuer,
+		Audience:      cfg.JWTAudience,
+		AccessTTL:     cfg.JWTAccessTTL,
+		RefreshTTL:    cfg.JWTRefreshTTL,
+	}, redisStore)
 	var cacheAdmin httpapi.CacheAdmin
 	if redisStore != nil {
 		cacheAdmin = redisStore
@@ -126,22 +84,30 @@ func main() {
 		geocoder = geocode.NewGoogle(cfg.GoogleMapsAPIKey)
 	}
 
-	apiHandler := httpapi.WithSavedRecipes(httpapi.WithSavedRestaurants(httpapi.WithSecureCookies(httpapi.NewHandlerWithCatalogAndReviewAndAuthAndCacheAndGeocoderAndReadCache(restaurantRepo, businessRepo, doctorRepo, marketRepo, recipeRepo, professionRepo, sanctuaryRepo, profileRepo, postRepo, reviewRepo, userRepo, authService, cacheInvalidator, cacheAdmin, geocoder, cfg.ReadCacheEnabled), cfg.SecureCookies), savedRepo, restaurantRepo, userRepo, authService), savedRepo, recipeRepo, userRepo, authService)
+	apiHandler := httpapi.NewHandlerWithCatalogAndReviewAndAuthAndCacheAndGeocoderAndReadCache(
+		restaurantRepo, businessRepo, doctorRepo, marketRepo, recipeRepo, professionRepo,
+		sanctuaryRepo, profileRepo, postRepo, reviewRepo, userRepo, authService,
+		cacheInvalidator, cacheAdmin, geocoder, cfg.ReadCacheEnabled,
+	)
+	apiHandler = httpapi.WithHealthDependency(apiHandler, "postgres", func(ctx context.Context) error {
+		return postgresPool.Ping(ctx)
+	})
+	if redisStore != nil {
+		apiHandler = httpapi.WithHealthDependency(apiHandler, "redis", func(ctx context.Context) error {
+			return redisStore.Ping(ctx)
+		})
+	}
+	apiHandler = httpapi.WithSavedRestaurants(apiHandler, savedRepo, restaurantRepo, userRepo, authService)
+	apiHandler = httpapi.WithSavedRecipes(apiHandler, savedRepo, recipeRepo, userRepo, authService)
 	if cfg.ResetSMTPAddr != "" {
-		resetMailer, err := httpapi.NewSMTPResetMailer(cfg.ResetSMTPAddr, cfg.ResetSMTPFrom)
+		mailer, err := httpapi.NewSMTPResetMailer(cfg.ResetSMTPAddr, cfg.ResetSMTPFrom)
 		if err != nil {
-			log.Fatalf("configure local password reset SMTP: %v", err)
+			log.Fatalf("configure password reset mailer: %v", err)
 		}
-		apiHandler = httpapi.WithPasswordResetMailer(apiHandler, resetMailer)
+		apiHandler = httpapi.WithPasswordResetMailer(apiHandler, mailer)
 	}
-	moderationRepo := moderation.NewMongoRepositoryWithClient(mongoClient, cfg.MongoDatabase)
-	indexCtx, cancel = context.WithTimeout(context.Background(), cfg.MongoTimeout)
-	if err := moderationRepo.EnsureIndexes(indexCtx); err != nil {
-		cancel()
-		log.Fatalf("ensure review report indexes: %v", err)
-	}
-	cancel()
 	apiHandler = httpapi.WithReviewReports(apiHandler, moderationRepo, reviewRepo, userRepo, authService)
+
 	secureHandler := httpapi.NewSecurityMiddleware(httpapi.SecurityConfig{
 		AllowedOrigins:    cfg.CORSOrigins,
 		RequireHTTPS:      cfg.RequireHTTPS,
@@ -158,14 +124,13 @@ func main() {
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
 	shutdownDone := make(chan error, 1)
 	go func() {
 		<-root.Done()
 		shutdownDone <- shutdownHTTPServer(server, cfg.ShutdownTimeout)
 	}()
 
-	log.Printf("Go migration pilot listening on :%s", cfg.Port)
+	log.Printf("PostgreSQL API listening on :%s", cfg.Port)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}

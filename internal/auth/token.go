@@ -153,8 +153,14 @@ func (s *Service) Verify(token string) (Claims, error) {
 
 func (s *Service) VerifyAccess(ctx context.Context, token string) (Claims, error) {
 	claims, err := s.Verify(token)
-	if err != nil || !s.SessionEnabled() {
+	if err != nil {
 		return claims, err
+	}
+	if claims.Type == "refresh" {
+		return Claims{}, ErrInvalidToken
+	}
+	if !s.SessionEnabled() {
+		return claims, nil
 	}
 	blacklisted, err := s.isPresent(ctx, blacklistKey(token))
 	if err != nil || blacklisted {

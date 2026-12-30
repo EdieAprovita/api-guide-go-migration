@@ -155,3 +155,26 @@ func TestBlacklistedAndRevokedAccessTokensAreRejected(t *testing.T) {
 		t.Fatalf("pre-revoke access token after new login error=%v, want ErrInvalidToken", err)
 	}
 }
+
+func TestVerifyAccessRejectsRefreshTokenWhenSecretsMatch(t *testing.T) {
+	store := newMemoryStore()
+	service := NewService(Config{
+		Secret:        "same-secret",
+		RefreshSecret: "same-secret",
+		Issuer:        "vegan-guide-api",
+		Audience:      "vegan-guide-client",
+		AccessTTL:     time.Minute,
+		RefreshTTL:    time.Hour,
+	}, store)
+	pair, err := service.IssuePair(context.Background(), "user-1", "u@example.com", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.VerifyAccess(context.Background(), pair.AccessToken); err != nil {
+		t.Fatalf("VerifyAccess(access token) error = %v", err)
+	}
+
+	if _, err := service.VerifyAccess(context.Background(), pair.RefreshToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("VerifyAccess(refresh token) error = %v, want ErrInvalidToken", err)
+	}
+}

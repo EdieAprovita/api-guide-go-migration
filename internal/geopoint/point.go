@@ -6,8 +6,8 @@ import (
 )
 
 type Point struct {
-	Type        string     `bson:"type" json:"type"`
-	Coordinates [2]float64 `bson:"coordinates" json:"coordinates"`
+	Type        string     `json:"type"`
+	Coordinates [2]float64 `json:"coordinates"`
 }
 
 func (p *Point) UnmarshalJSON(data []byte) error {

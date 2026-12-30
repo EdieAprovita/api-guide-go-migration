@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/post"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func (h *Handler) likePost(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +53,7 @@ func (h *Handler) postLikeAction(w http.ResponseWriter, r *http.Request, unlike 
 		writeError(w, http.StatusBadRequest, "Post ID is required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -64,7 +64,7 @@ func (h *Handler) postLikeAction(w http.ResponseWriter, r *http.Request, unlike 
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(claims.UserID); err != nil {
+	if _, err := objectid.ObjectIDFromHex(claims.UserID); err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
 	}

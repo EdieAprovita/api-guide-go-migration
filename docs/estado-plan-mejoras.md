@@ -1,5 +1,8 @@
 # Estado de ejecución del plan
 
+> Archivo histórico del port original. Describe decisiones y comprobaciones anteriores; no define el runtime actual. La implementación vigente usa PostgreSQL/PostGIS desde una base vacía. Consulta [architecture](architecture.md), [deployment baseline](deployment-baseline.md) y [migration status](migration-status.md).
+
+
 Actualizado: 2026-12-28. Fuente del orden y criterios: [plan-mejoras-local.md](plan-mejoras-local.md).
 
 ## Verificación consolidada — 2026-12-28

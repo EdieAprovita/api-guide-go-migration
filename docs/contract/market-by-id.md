@@ -8,7 +8,7 @@
 | `If-None-Match` coincide | 304 | sin cuerpo, mismo `ETag` |
 | ObjectId ausente o inválido | 400 | `{success:false,message}` |
 | Documento inexistente | 404 | `{success:false,message}` |
-| Dependencia Mongo no disponible | 500 | `{success:false,message}` |
+| PostgreSQL no disponible | 500 | `{success:false,message}` |
 
 `data` conserva `_id`, `marketName`, `author`, `address`, `location`, `image`,
 `typeMarket`, `reviews`, `rating`, `numReviews`, `createdAt` y `updatedAt` cuando

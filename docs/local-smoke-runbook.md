@@ -8,7 +8,7 @@ completar el flujo.
 
 ## Requisitos
 
-MongoDB debe estar activo. Redis y `JWT_REFRESH_SECRET` se requieren para auth
+PostgreSQL debe estar disponible y la API debe apuntar a una base de prueba aislada. Redis y `JWT_REFRESH_SECRET` se requieren para auth
 avanzada. `SMOKE_RECIPE_ID` habilita pruebas con una receta existente.
 
 ## Ejecución

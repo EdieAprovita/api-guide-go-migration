@@ -8,7 +8,7 @@
 | `If-None-Match` coincide | 200 | se devuelve el cuerpo; Express no aplica 304 |
 | ObjectId ausente o inválido | 404 | `{success:false,message}` |
 | Documento inexistente | 404 | `{success:false,message}` |
-| Dependencia Mongo no disponible | 500 | `{success:false,message}` |
+| PostgreSQL no disponible | 500 | `{success:false,message}` |
 
 `data` conserva `_id`, `username`, `text`, `name`, `avatar`, `likes`,
 `comments`, `createdAt` y `updatedAt` cuando existan.

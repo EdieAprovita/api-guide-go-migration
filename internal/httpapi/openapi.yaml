@@ -17,6 +17,26 @@ components:
       bearerFormat: JWT
       description: JWT token for authentication
   schemas:
+    DeepHealthResponse:
+      type: object
+      required: [status, timestamp, uptime, services, memory]
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded]
+        timestamp:
+          type: string
+          format: date-time
+        uptime:
+          type: string
+        services:
+          type: object
+          additionalProperties:
+            type: boolean
+        memory:
+          type: object
+          additionalProperties:
+            type: string
     # Common Types
     GeoJSONPoint:
       type: object
@@ -779,7 +799,7 @@ components:
           example: "Restaurant"
         entity:
           type: string
-          description: ObjectId of the reviewed entity, paired with entityType
+          description: 24-character hexadecimal ID of the reviewed entity, paired with entityType
           example: "60c72b2f9b1d8b0015b3c126"
         rating:
           type: number
@@ -1334,6 +1354,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  '409':
+    description: User is referenced by other records
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/ErrorResponse'
   /users/profile/{id}:
     put:
       tags:
@@ -1414,7 +1440,7 @@ paths:
       - name: id
         in: path
         required: true
-        description: MongoDB ObjectId of the business
+        description: 24-character hexadecimal ID of the business
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -1438,7 +1464,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing business ObjectId
+          description: Invalid or missing business 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -1475,6 +1501,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Businesses
@@ -1484,6 +1516,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /businesses/{id}/reviews:
     post:
       tags:
@@ -1627,7 +1665,7 @@ paths:
       - name: id
         in: path
         required: true
-        description: MongoDB ObjectId of the restaurant
+        description: 24-character hexadecimal ID of the restaurant
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -1651,7 +1689,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing restaurant ObjectId
+          description: Invalid or missing restaurant 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -1687,6 +1725,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Restaurants
@@ -1696,6 +1740,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /restaurants/add-review/{id}:
     post:
       deprecated: true
@@ -1793,7 +1843,7 @@ paths:
       - name: id
         in: path
         required: true
-        description: MongoDB ObjectId of the doctor
+        description: 24-character hexadecimal ID of the doctor
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -1817,7 +1867,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing doctor ObjectId
+          description: Invalid or missing doctor 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -1853,6 +1903,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Doctors
@@ -1862,6 +1918,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /doctors/{id}/reviews:
     post:
       tags:
@@ -2000,7 +2062,7 @@ paths:
       - name: id
         in: path
         required: true
-        description: MongoDB ObjectId of the market
+        description: 24-character hexadecimal ID of the market
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -2024,7 +2086,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing market ObjectId
+          description: Invalid or missing market 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -2060,6 +2122,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Markets
@@ -2069,6 +2137,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /markets/add-review/{id}:
     post:
       tags:
@@ -2147,7 +2221,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: MongoDB ObjectId of recipe
+          description: 24-character hexadecimal ID of recipe
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
@@ -2175,7 +2249,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing recipe ObjectId
+          description: Invalid or missing recipe 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -2211,6 +2285,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Recipes
@@ -2220,6 +2300,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /recipes/add-review/{id}:
     post:
       tags:
@@ -2480,7 +2566,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: MongoDB ObjectId of post
+          description: 24-character hexadecimal ID of post
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
@@ -2508,7 +2594,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing post ObjectId
+          description: Invalid or missing post 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -2653,7 +2739,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: MongoDB ObjectId of sanctuary
+          description: 24-character hexadecimal ID of sanctuary
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
@@ -2681,7 +2767,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing sanctuary ObjectId
+          description: Invalid or missing sanctuary 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -2717,6 +2803,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Sanctuaries
@@ -2726,6 +2818,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /sanctuaries/{id}/reviews:
     post:
       tags:
@@ -2863,7 +2961,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: MongoDB ObjectId of profession
+          description: 24-character hexadecimal ID of profession
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
@@ -2891,7 +2989,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing profession ObjectId
+          description: Invalid or missing profession 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -2927,6 +3025,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: A duplicate or related catalog record conflicts with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
       - Professions
@@ -2936,6 +3040,12 @@ paths:
           description: Successful response
           content:
             application/json: {}
+        '409':
+          description: Related reviews or saved items prevent deleting the catalog item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /professions/{id}/reviews:
     post:
       tags:
@@ -3078,7 +3188,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: MongoDB ObjectId of professional profile
+          description: 24-character hexadecimal ID of professional profile
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
@@ -3106,7 +3216,7 @@ paths:
         '304':
           description: Not modified when If-None-Match matches ETag
         '400':
-          description: Invalid or missing professional profile ObjectId
+          description: Invalid or missing professional profile 24-character hexadecimal ID
           content:
             application/json:
               $ref: '#/components/responses/ErrorResponse'
@@ -3427,161 +3537,50 @@ paths:
       - url: /
     get:
       tags:
-      - Health Checks
+        - Health Checks
       summary: Readiness probe
-      description: Check if the server is ready to accept requests (includes dependency checks)
+      description: Returns ready when PostgreSQL and configured dependencies respond.
       responses:
         '200':
-          description: Server is ready
+          description: Server ready
           content:
             application/json:
               schema:
                 type: object
+                required: [status]
                 properties:
-                  success:
-                    type: boolean
-                    example: true
                   status:
                     type: string
-                    example: "ready"
-                  checks:
-                    type: object
-                    properties:
-                      mongodb:
-                        type: object
-                        properties:
-                          status:
-                            type: string
-                            example: "connected"
-                          responseTime:
-                            type: number
-                            example: 5
-                      cache:
-                        type: object
-                        properties:
-                          status:
-                            type: string
-                            example: "connected"
-                          responseTime:
-                            type: number
-                            example: 2
+                    enum: [ready]
         '503':
           description: Server is not ready
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: false
-                  status:
-                    type: string
-                    example: "not ready"
-                  checks:
-                    type: object
+                $ref: '#/components/schemas/ErrorResponse'
 
   /health/deep:
     servers:
       - url: /
     get:
       tags:
-      - Health Checks
+        - Health Checks
       summary: Deep health check
-      description: Comprehensive health check including MongoDB, Redis, memory metrics, and system resources
+      description: Reports PostgreSQL and configured dependencies with process memory metrics.
       responses:
         '200':
-          description: Detailed health information
+          description: All configured dependencies are healthy
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  status:
-                    type: string
-                    example: "healthy"
-                  timestamp:
-                    type: string
-                    format: date-time
-                  uptime:
-                    type: number
-                    example: 86400
-                  checks:
-                    type: object
-                    properties:
-                      mongodb:
-                        type: object
-                        properties:
-                          status:
-                            type: string
-                            example: "connected"
-                          responseTime:
-                            type: number
-                            example: 5
-                          collections:
-                            type: number
-                            example: 12
-                      cache:
-                        type: object
-                        properties:
-                          status:
-                            type: string
-                            example: "connected"
-                          responseTime:
-                            type: number
-                            example: 2
-                          keys:
-                            type: number
-                            example: 450
-                          memory:
-                            type: string
-                            example: "12.5MB"
-                  memory:
-                    type: object
-                    properties:
-                      heapUsed:
-                        type: string
-                        example: "45.2MB"
-                      heapTotal:
-                        type: string
-                        example: "78.5MB"
-                      rss:
-                        type: string
-                        example: "125.8MB"
-                      external:
-                        type: string
-                        example: "2.1MB"
-                  system:
-                    type: object
-                    properties:
-                      platform:
-                        type: string
-                        example: "linux"
-                      nodeVersion:
-                        type: string
-                        example: "v20.11.0"
-                      cpuUsage:
-                        type: object
+                $ref: '#/components/schemas/DeepHealthResponse'
         '503':
-          description: System unhealthy
+          description: A configured dependency is unhealthy
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: false
-                  status:
-                    type: string
-                    example: "unhealthy"
-                  checks:
-                    type: object
+                $ref: '#/components/schemas/DeepHealthResponse'
 
-  # ========================================
   # Review Endpoints
   # ========================================
   /reviews/{id}:
@@ -3620,7 +3619,7 @@ paths:
       '304':
         description: Not modified when If-None-Match matches ETag
       '400':
-        description: Invalid review ObjectId
+        description: Invalid review 24-character hexadecimal ID
         content:
           application/json:
             $ref: '#/components/responses/ErrorResponse'

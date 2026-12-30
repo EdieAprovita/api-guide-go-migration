@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/sanctuary"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeSanctuaryRepository struct {
@@ -34,7 +34,7 @@ func sanctuaryHandler(repo sanctuary.Repository) http.Handler {
 }
 
 func TestSanctuaryByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
 	sanctuaryHandler(fakeSanctuaryRepository{item: sanctuary.Sanctuary{ID: id, SanctuaryName: "Hogar Verde"}}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/sanctuaries/"+id.Hex(), nil))
 	if res.Code != http.StatusOK {
@@ -49,7 +49,7 @@ func TestSanctuaryByIDValidationAndNotFound(t *testing.T) {
 		want int
 	}{
 		{name: "invalid id", path: "/api/v1/sanctuaries/nope", want: http.StatusNotFound},
-		{name: "missing document", path: "/api/v1/sanctuaries/" + bson.NewObjectID().Hex(), want: http.StatusNotFound},
+		{name: "missing document", path: "/api/v1/sanctuaries/" + objectid.NewObjectID().Hex(), want: http.StatusNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -62,16 +62,16 @@ func TestSanctuaryByIDValidationAndNotFound(t *testing.T) {
 }
 
 func TestSanctuaryByIDDependencyFailure(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
-	sanctuaryHandler(fakeSanctuaryRepository{findErr: errors.New("mongo unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/sanctuaries/"+id.Hex(), nil))
+	sanctuaryHandler(fakeSanctuaryRepository{findErr: errors.New("postgres unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/sanctuaries/"+id.Hex(), nil))
 	if res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)
 	}
 }
 
 func TestSanctuaryByIDNotModified(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := sanctuaryHandler(fakeSanctuaryRepository{item: sanctuary.Sanctuary{ID: id, SanctuaryName: "Hogar Verde"}})
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/sanctuaries/"+id.Hex(), nil))

@@ -10,6 +10,6 @@
 | ID inválido | 400 | No se modifica el post |
 | Post inexistente | 404 | No se modifica el post |
 | Usuario no había dado like | 404 | No se modifica el post |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
-La eliminación usa un filtro atómico por `_id` y `likes.username`, actualiza `updatedAt` y devuelve el array de likes restante. Node continúa siendo el escritor principal hasta completar staging, backup, canary y rollback.
+La eliminación usa un filtro atómico por `_id` y `likes.username`, actualiza `updatedAt` y devuelve el array de likes restante.

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeCacheAdmin struct {
@@ -63,7 +63,7 @@ func TestCacheHealthReportsRedisAvailability(t *testing.T) {
 }
 
 func TestCacheAdminRequiresAdminAndExecutesFlushAndPattern(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &fakeUserRepository{users: map[string]user.User{id.Hex(): {ID: id, IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret"})
 	token, err := service.Issue(id.Hex(), "admin@example.com", "admin")
@@ -97,7 +97,7 @@ func TestCacheAdminRequiresAdminAndExecutesFlushAndPattern(t *testing.T) {
 }
 
 func TestCacheAdminStatsTagAndMonitor(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &fakeUserRepository{users: map[string]user.User{id.Hex(): {ID: id, IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret"})
 	token, err := service.Issue(id.Hex(), "admin@example.com", "admin")
@@ -137,7 +137,7 @@ func TestCacheAdminStatsTagAndMonitor(t *testing.T) {
 }
 
 func TestCacheAdminMapsDependencyErrorsAndInvalidPattern(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &fakeUserRepository{users: map[string]user.User{id.Hex(): {ID: id, IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret"})
 	token, err := service.Issue(id.Hex(), "admin@example.com", "admin")

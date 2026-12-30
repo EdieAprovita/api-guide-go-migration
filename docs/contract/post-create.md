@@ -25,6 +25,6 @@
 | Usuario inactivo/eliminado | 401 | No se crea el post |
 | Payload inválido | 400 | No se crea el post |
 | Repositorio no configurado | 501 | No se crea el post |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
-El `username` persistido se deriva exclusivamente del `sub` del JWT como `ObjectId`. `likes` y `comments` siempre se inicializan como arrays vacíos para conservar el documento esperado por Node/Mongoose. Node continúa siendo el escritor principal hasta completar staging, backup, canary y rollback.
+El `username` persistido se deriva exclusivamente del `sub` del JWT como un ID hexadecimal de 24 caracteres. `likes` y `comments` siempre se inicializan como arrays vacíos para conservar el shape público de la API.

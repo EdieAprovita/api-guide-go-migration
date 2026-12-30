@@ -2,13 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/business"
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeBusinessRepository struct{ item business.Business }
@@ -23,7 +23,7 @@ func (f fakeBusinessRepository) FindByID(context.Context, string) (business.Busi
 func (fakeBusinessRepository) Ready(context.Context) error { return nil }
 
 func TestBusinessByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandler(fakeRepository{}, fakeBusinessRepository{item: business.Business{ID: id, NamePlace: "Mercado Verde"}})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/businesses/"+id.Hex(), nil))
@@ -42,7 +42,7 @@ func TestBusinessByIDValidationAndNotFound(t *testing.T) {
 		status int
 	}{
 		{"/api/v1/businesses/not-an-object-id", http.StatusNotFound},
-		{"/api/v1/businesses/" + bson.NewObjectID().Hex(), http.StatusNotFound},
+		{"/api/v1/businesses/" + objectid.NewObjectID().Hex(), http.StatusNotFound},
 	} {
 		res := httptest.NewRecorder()
 		h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, test.path, nil))

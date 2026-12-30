@@ -1,5 +1,8 @@
 # Plan de mejoras para API Guide Go en local
 
+> Archivo histórico del port original. Describe decisiones y comprobaciones anteriores; no define el runtime actual. La implementación vigente usa PostgreSQL/PostGIS desde una base vacía. Consulta [architecture](architecture.md), [deployment baseline](deployment-baseline.md) y [migration status](migration-status.md).
+
+
 Base revisada: `0eedad8`. El objetivo es que la API se pueda instalar, verificar y evolucionar en local con datos repetibles. El plan conserva la compatibilidad de `/api/v1` y propone una ruta separada si una mejora cambia un contrato usado.
 
 ## Alcance

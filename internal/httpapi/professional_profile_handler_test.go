@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/professionalprofile"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeProfessionalProfileRepository struct {
@@ -34,9 +34,9 @@ func professionalProfileHandler(repo professionalprofile.Repository) http.Handle
 }
 
 func TestProfessionalProfileByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
-	professionalProfileHandler(fakeProfessionalProfileRepository{item: professionalprofile.ProfessionalProfile{ID: id, User: bson.NewObjectID()}}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/professionalProfile/"+id.Hex(), nil))
+	professionalProfileHandler(fakeProfessionalProfileRepository{item: professionalprofile.ProfessionalProfile{ID: id, User: objectid.NewObjectID()}}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/professionalProfile/"+id.Hex(), nil))
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
@@ -49,7 +49,7 @@ func TestProfessionalProfileByIDValidationAndNotFound(t *testing.T) {
 		want int
 	}{
 		{name: "invalid id", path: "/api/v1/professionalProfile/nope", want: http.StatusNotFound},
-		{name: "missing document", path: "/api/v1/professionalProfile/" + bson.NewObjectID().Hex(), want: http.StatusNotFound},
+		{name: "missing document", path: "/api/v1/professionalProfile/" + objectid.NewObjectID().Hex(), want: http.StatusNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -62,16 +62,16 @@ func TestProfessionalProfileByIDValidationAndNotFound(t *testing.T) {
 }
 
 func TestProfessionalProfileByIDDependencyFailure(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
-	professionalProfileHandler(fakeProfessionalProfileRepository{findErr: errors.New("mongo unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/professionalProfile/"+id.Hex(), nil))
+	professionalProfileHandler(fakeProfessionalProfileRepository{findErr: errors.New("postgres unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/professionalProfile/"+id.Hex(), nil))
 	if res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)
 	}
 }
 
 func TestProfessionalProfileByIDNotModified(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := professionalProfileHandler(fakeProfessionalProfileRepository{item: professionalprofile.ProfessionalProfile{ID: id}})
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/professionalProfile/"+id.Hex(), nil))

@@ -1,33 +1,33 @@
 package profession
 
 import (
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"time"
 
 	"github.com/eacm/api-guide-go-migration/internal/geopoint"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type Contact struct {
-	Phone     float64 `bson:"phone" json:"phone"`
-	Email     string  `bson:"email" json:"email"`
-	Facebook  string  `bson:"facebook,omitempty" json:"facebook,omitempty"`
-	Instagram string  `bson:"instagram,omitempty" json:"instagram,omitempty"`
+	Phone     float64 `json:"phone"`
+	Email     string  `json:"email"`
+	Facebook  string  `json:"facebook,omitempty"`
+	Instagram string  `json:"instagram,omitempty"`
 }
 
 type GeoJSONPoint = geopoint.Point
 
 // Profession mirrors the persisted TypeScript Profession model.
 type Profession struct {
-	ID             bson.ObjectID   `bson:"_id" json:"_id"`
-	ProfessionName string          `bson:"professionName" json:"professionName"`
-	Author         bson.ObjectID   `bson:"author" json:"author"`
-	Address        string          `bson:"address" json:"address"`
-	Location       *GeoJSONPoint   `bson:"location,omitempty" json:"location,omitempty"`
-	Specialty      string          `bson:"specialty" json:"specialty"`
-	Contact        []Contact       `bson:"contact,omitempty" json:"contact,omitempty"`
-	Reviews        []bson.ObjectID `bson:"reviews,omitempty" json:"reviews,omitempty"`
-	Rating         float64         `bson:"rating" json:"rating"`
-	NumReviews     int             `bson:"numReviews" json:"numReviews"`
-	CreatedAt      time.Time       `bson:"createdAt,omitempty" json:"createdAt,omitempty"`
-	UpdatedAt      time.Time       `bson:"updatedAt,omitempty" json:"updatedAt,omitempty"`
+	ID             objectid.ObjectID   `json:"_id"`
+	ProfessionName string              `json:"professionName"`
+	Author         objectid.ObjectID   `json:"author"`
+	Address        string              `json:"address"`
+	Location       *GeoJSONPoint       `json:"location,omitempty"`
+	Specialty      string              `json:"specialty"`
+	Contact        []Contact           `json:"contact,omitempty"`
+	Reviews        []objectid.ObjectID `json:"reviews,omitempty"`
+	Rating         float64             `json:"rating"`
+	NumReviews     int                 `json:"numReviews"`
+	CreatedAt      time.Time           `json:"createdAt,omitempty"`
+	UpdatedAt      time.Time           `json:"updatedAt,omitempty"`
 }

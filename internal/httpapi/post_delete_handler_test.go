@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/post"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type postDeleter struct {
@@ -34,14 +34,14 @@ func (f *postDeleter) Delete(context.Context, string, string) (post.Post, error)
 	return f.item, nil
 }
 
-func postDeleteHandler(t *testing.T, repo *postDeleter, userID bson.ObjectID, users user.Repository) http.Handler {
+func postDeleteHandler(t *testing.T, repo *postDeleter, userID objectid.ObjectID, users user.Repository) http.Handler {
 	t.Helper()
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	return NewHandlerWithCatalogAndReviewAndAuth(nil, nil, nil, nil, nil, nil, nil, nil, repo, nil, users, service)
 }
 
 func TestDeletePostUsesJWTOwnership(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	repo := &postDeleter{item: post.Post{ID: postID, Username: &userID}}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := postDeleteHandler(t, repo, userID, users)
@@ -55,7 +55,7 @@ func TestDeletePostUsesJWTOwnership(t *testing.T) {
 }
 
 func TestDeletePostAcceptsCookieAndMapsErrors(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	for _, tc := range []struct {
 		name string
@@ -64,7 +64,7 @@ func TestDeletePostAcceptsCookieAndMapsErrors(t *testing.T) {
 	}{
 		{name: "forbidden", err: post.ErrForbidden, want: http.StatusForbidden},
 		{name: "missing post", err: post.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := postDeleteHandler(t, &postDeleter{item: post.Post{ID: postID}, err: tc.err}, userID, users)
@@ -80,7 +80,7 @@ func TestDeletePostAcceptsCookieAndMapsErrors(t *testing.T) {
 }
 
 func TestDeletePostRejectsInvalidIDAuthInactiveAndMethod(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	for _, tc := range []struct {
 		name   string

@@ -1,12 +1,4 @@
-flowchart TB
-    ingress[Ingress / router]
-    go[Go pilot\nCloud Run o contenedor]
-    node[Express API\ncoexistencia durante piloto]
-    db[(MongoDB fuente de verdad)]
-    redis[(Redis existente)]
-
-    ingress -->|solo ruta piloto en staging| go
-    ingress -->|resto de rutas| node
-    go --> db
-    node --> db
-    node --> redis
+flowchart LR
+  client[Clientes /api/v1] --> service[API Go]
+  service --> pg[(PostgreSQL + PostGIS)]
+  service -. opcional .-> redis[(Redis)]

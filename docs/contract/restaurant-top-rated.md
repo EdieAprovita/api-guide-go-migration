@@ -11,7 +11,7 @@ forma ambigua como restaurantes.
 - `200` con `{ success: true, message, data }`.
 - `404` ante un error del servicio, preservando el mapeo legado de Express.
 - `400` para `q`, `sortBy`, `sortOrder`, `page`, `limit` o parámetros desconocidos inválidos.
-- Mongo filtra `entityType: "Restaurant"` y `rating >= 4`.
+- PostgreSQL filtra `entityType: "Restaurant"` y `rating >= 4`.
 - Orden: `rating DESC`, `helpfulCount DESC`, `createdAt DESC`.
 - Límite fijo de 10 reviews, igual que `ReviewService.getTopRatedReviews`.
 
@@ -28,6 +28,6 @@ la forma efectiva actual del piloto.
 ## Verificación
 
 - Fixture HTTP local: 200, query válida, 400 y fallo de dependencia.
-- MongoDB local real: se sembraron ratings 5/4/3 y otra entidad; la respuesta
+- PostgreSQL local real: se sembraron ratings 5/4/3 y otra entidad; la respuesta
   devolvió sólo los dos ratings de restaurante `>= 4`, en orden correcto.
 - La base temporal se eliminó al finalizar la prueba.

@@ -1,5 +1,8 @@
 # Fase 4N — comentarios de posts
 
+> Archivo histórico del port original. Describe decisiones y comprobaciones anteriores; no define el runtime actual. La implementación vigente usa PostgreSQL/PostGIS desde una base vacía. Consulta [architecture](architecture.md), [deployment baseline](deployment-baseline.md) y [migration status](migration-status.md).
+
+
 ## Entregado
 
 - `POST /api/v1/posts/comment/{id}` protegido con Bearer/cookie JWT.

@@ -3,13 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantDeleter struct {
@@ -39,8 +39,8 @@ func (f *restaurantDeleter) Delete(context.Context, string) (restaurant.Restaura
 }
 
 func TestDeleteRestaurantUsesAdminRole(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	adminID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	adminID := objectid.NewObjectID()
 	deleter := &restaurantDeleter{item: restaurant.Restaurant{ID: restaurantID}}
 	users := &fakeUserRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsActive: true}}}
 	h := restaurantUpdateHandler(t, deleter, users)
@@ -54,8 +54,8 @@ func TestDeleteRestaurantUsesAdminRole(t *testing.T) {
 }
 
 func TestDeleteRestaurantMapsErrors(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	adminID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	adminID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsActive: true}}}
 	for _, tc := range []struct {
 		name string
@@ -63,7 +63,7 @@ func TestDeleteRestaurantMapsErrors(t *testing.T) {
 		want int
 	}{
 		{name: "missing", err: restaurant.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := restaurantUpdateHandler(t, &restaurantDeleter{item: restaurant.Restaurant{ID: restaurantID}, err: tc.err}, users)
@@ -79,7 +79,7 @@ func TestDeleteRestaurantMapsErrors(t *testing.T) {
 }
 
 func TestDeleteRestaurantRejectsAuthAndID(t *testing.T) {
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsActive: true}}}
 	h := restaurantUpdateHandler(t, &restaurantDeleter{}, users)
 	res := httptest.NewRecorder()
@@ -97,8 +97,8 @@ func TestDeleteRestaurantRejectsAuthAndID(t *testing.T) {
 }
 
 func TestDeleteRestaurantRejectsNonAdminAndInactiveUser(t *testing.T) {
-	restaurantID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	restaurantID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name string
 		user user.User

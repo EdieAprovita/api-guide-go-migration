@@ -1,5 +1,8 @@
 # Fases de implementación
 
+> Archivo histórico del port original. Describe decisiones y comprobaciones anteriores; no define el runtime actual. La implementación vigente usa PostgreSQL/PostGIS desde una base vacía. Consulta [architecture](architecture.md), [deployment baseline](deployment-baseline.md) y [migration status](migration-status.md).
+
+
 > Este documento conserva notas históricas por fase. Las frases de “pendiente” describen el estado al registrar cada fase y no se actualizan automáticamente. Para el estado vigente, evidencia local y gates fuera de alcance consulta [estado-plan-mejoras.md](estado-plan-mejoras.md).
 
 ## Fase 4AG — recuperación y administración de usuarios

@@ -3,13 +3,13 @@ package httpapi
 import (
 	"embed"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 //go:embed testdata/recipe-review-stats-cases.json
@@ -24,7 +24,7 @@ func TestRecipeReviewStatsContractFixture(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	id, err := bson.ObjectIDFromHex("000000000000000000000001")
+	id, err := objectid.ObjectIDFromHex("000000000000000000000001")
 	if err != nil {
 		t.Fatal(err)
 	}

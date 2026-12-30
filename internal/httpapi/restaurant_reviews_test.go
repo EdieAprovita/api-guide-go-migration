@@ -3,13 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantReviewsRestaurantRepository struct {
@@ -58,7 +58,7 @@ func (f *restaurantReviewsReviewRepository) ListByEntity(_ context.Context, _ st
 }
 
 func TestRestaurantReviews(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	restaurantRepo := &restaurantReviewsRestaurantRepository{item: restaurant.Restaurant{ID: id, RestaurantName: "Verde"}}
 	reviewRepo := &restaurantReviewsReviewRepository{}
 	h := NewHandlerWithCatalogAndReview(restaurantRepo, nil, nil, nil, nil, nil, nil, nil, nil, reviewRepo)
@@ -73,7 +73,7 @@ func TestRestaurantReviews(t *testing.T) {
 }
 
 func TestRestaurantReviewsValidationAndNotFound(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	cases := []struct {
 		name string
 		path string

@@ -14,8 +14,8 @@ autoritativo.
   condicional puede responder `304` desde Redis cuando existe `ETag`.
 - Las respuestas autenticadas no se almacenan.
 - Después de un write exitoso se invalidan las claves del dominio y reviews de
-  forma best-effort; un fallo de Redis no revierte el write Mongo.
+  forma best-effort; un fallo de Redis no revierte el write PostgreSQL.
 - `/api/v1/cache/stats` expone hit ratio y total de requests del proceso Redis.
 
-La validación contra Express con Redis y Mongo reales sigue siendo un gate de
+La validación contra Express con Redis y PostgreSQL reales sigue siendo un gate de
 staging.

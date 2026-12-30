@@ -11,6 +11,6 @@
 | Usuario inexistente | 404 | No se elimina el post |
 | ID inválido | 400 | No se elimina el post |
 | Post inexistente | 404 | No se elimina el post |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
-El borrado usa un filtro Mongo atómico por `_id` y `username`. Una lectura posterior devuelve `404`; Node continúa siendo el escritor principal hasta completar staging, backup, canary y rollback.
+El borrado elimina el post por `_id` y `username`. Una lectura posterior devuelve `404`;

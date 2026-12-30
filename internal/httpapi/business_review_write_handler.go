@@ -3,13 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/business"
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func (h *Handler) createBusinessReview(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +29,7 @@ func (h *Handler) createBusinessReview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Not authorized access route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
@@ -52,7 +52,7 @@ func (h *Handler) createBusinessReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	businessID := businessReviewID(r.URL.Path)
-	entityID, err := bson.ObjectIDFromHex(businessID)
+	entityID, err := objectid.ObjectIDFromHex(businessID)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return

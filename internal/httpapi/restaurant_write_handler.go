@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type restaurantCreateRequest struct {
@@ -45,7 +45,7 @@ func (h *Handler) createRestaurant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return

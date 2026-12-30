@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
@@ -13,7 +14,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/sanctuary"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 // createCatalogReview contains the shared write contract for catalog entities.
@@ -28,7 +28,7 @@ func (h *Handler) createCatalogReview(w http.ResponseWriter, r *http.Request, en
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	entityID, err := bson.ObjectIDFromHex(id)
+	entityID, err := objectid.ObjectIDFromHex(id)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
@@ -40,7 +40,7 @@ func (h *Handler) createCatalogReview(w http.ResponseWriter, r *http.Request, en
 		writeError(w, http.StatusUnauthorized, "Not authorized access route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return

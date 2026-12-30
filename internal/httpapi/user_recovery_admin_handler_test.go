@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -21,6 +21,7 @@ type recoveryAdminRepository struct {
 	users       map[string]user.User
 	resetHash   string
 	resetExpiry time.Time
+	deleteErr   error
 }
 
 type captureResetMailer struct {
@@ -66,7 +67,7 @@ func (r *recoveryAdminRepository) FindByID(_ context.Context, id string) (user.U
 }
 func (r *recoveryAdminRepository) Create(_ context.Context, item user.User) (user.User, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.users[item.ID.Hex()] = item
 	return item, nil
@@ -119,6 +120,9 @@ func (r *recoveryAdminRepository) List(_ context.Context) ([]user.User, error) {
 	return result, nil
 }
 func (r *recoveryAdminRepository) Delete(_ context.Context, id string) error {
+	if r.deleteErr != nil {
+		return r.deleteErr
+	}
 	if _, ok := r.users[id]; !ok {
 		return user.ErrNotFound
 	}
@@ -132,7 +136,7 @@ func recoveryHandler(t *testing.T, repo *recoveryAdminRepository, service *auth.
 }
 
 func TestForgotAndResetPassword(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "recover@example.com", IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret", RefreshSecret: "refresh-secret", Issuer: "issuer", Audience: "audience", AccessTTL: time.Minute}, &handlerTokenStore{values: map[string]string{}})
 	pair, err := service.IssuePair(context.Background(), id.Hex(), "recover@example.com", "user")
@@ -171,7 +175,7 @@ func TestForgotAndResetPassword(t *testing.T) {
 }
 
 func TestForgotPasswordRequiresLocalMailer(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "recover@example.com", IsActive: true}}}
 	h := recoveryHandler(t, repo, nil)
 	res := httptest.NewRecorder()
@@ -193,7 +197,7 @@ func TestForgotPasswordDoesNotSendForUnknownEmail(t *testing.T) {
 }
 
 func TestResetBlocksLoginUntilPasswordAndSessionResetFinish(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte("OldStrong1!"), bcrypt.DefaultCost)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +236,7 @@ func TestResetBlocksLoginUntilPasswordAndSessionResetFinish(t *testing.T) {
 }
 
 func TestResetDoesNotChangePasswordWhenSessionRevocationFails(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	raw := "KnownResetToken-1234567890"
 	hash := sha256.Sum256([]byte(raw))
 	repo := &recoveryAdminRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "recover@example.com", IsActive: true}}, resetHash: hex.EncodeToString(hash[:]), resetExpiry: time.Now().Add(time.Minute)}
@@ -247,8 +251,8 @@ func TestResetDoesNotChangePasswordWhenSessionRevocationFails(t *testing.T) {
 }
 
 func TestAdminUserListAndDeleteRequireAdmin(t *testing.T) {
-	adminID := bson.NewObjectID()
-	victimID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
+	victimID := objectid.NewObjectID()
 	repo := &recoveryAdminRepository{users: map[string]user.User{adminID.Hex(): {ID: adminID, IsAdmin: true, IsActive: true}, victimID.Hex(): {ID: victimID, Email: "victim@example.com", IsActive: true}}}
 	service := auth.NewService(auth.Config{Secret: "test-secret"})
 	token, _ := service.Issue(adminID.Hex(), "admin@example.com", "admin")
@@ -269,8 +273,26 @@ func TestAdminUserListAndDeleteRequireAdmin(t *testing.T) {
 	}
 }
 
+func TestAdminUserDeleteReturnsConflictWhenReferenced(t *testing.T) {
+	adminID := objectid.NewObjectID()
+	victimID := objectid.NewObjectID()
+	repo := &recoveryAdminRepository{
+		users:     map[string]user.User{adminID.Hex(): {ID: adminID, IsAdmin: true, IsActive: true}, victimID.Hex(): {ID: victimID, IsActive: true}},
+		deleteErr: user.ErrConflict,
+	}
+	service := auth.NewService(auth.Config{Secret: "test-secret"})
+	token, _ := service.Issue(adminID.Hex(), "admin@example.com", "admin")
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/users/"+victimID.Hex(), nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res := httptest.NewRecorder()
+	recoveryHandler(t, repo, service).ServeHTTP(res, req)
+	if res.Code != http.StatusConflict {
+		t.Fatalf("delete referenced user status=%d body=%s, want 409", res.Code, res.Body.String())
+	}
+}
+
 func TestUserAdminRoutesDistinguishMissingAuthAndNonAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &recoveryAdminRepository{users: map[string]user.User{
 		userID.Hex(): {ID: userID, Email: "normal@example.com", IsActive: true},
 	}}

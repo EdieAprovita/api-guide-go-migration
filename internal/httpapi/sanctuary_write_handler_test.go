@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/sanctuary"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type sanctuaryWriteRepository struct{ item sanctuary.Sanctuary }
@@ -27,7 +27,7 @@ func (r *sanctuaryWriteRepository) List(context.Context) ([]sanctuary.Sanctuary,
 func (r *sanctuaryWriteRepository) Ready(context.Context) error { return nil }
 func (r *sanctuaryWriteRepository) Create(_ context.Context, item sanctuary.Sanctuary) (sanctuary.Sanctuary, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.item = item
 	return item, nil
@@ -58,7 +58,7 @@ func sanctuaryWriteHandler(t *testing.T, repo *sanctuaryWriteRepository, current
 }
 
 func TestSanctuaryCRUDUsesJWTAndAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &sanctuaryWriteRepository{}
 	service, h := sanctuaryWriteHandler(t, repo, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "sanctuary@example.com", "user")
@@ -70,7 +70,7 @@ func TestSanctuaryCRUDUsesJWTAndAdmin(t *testing.T) {
 		t.Fatalf("create status=%d item=%+v", res.Code, repo.item)
 	}
 
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	service, h = sanctuaryWriteHandler(t, repo, user.User{ID: adminID, IsActive: true, IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "admin")
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/sanctuaries/"+repo.item.ID.Hex(), strings.NewReader(`{"typeofSanctuary":"Rescate"}`))
@@ -90,7 +90,7 @@ func TestSanctuaryCRUDUsesJWTAndAdmin(t *testing.T) {
 }
 
 func TestSanctuaryWriteRejectsInvalidAndNonAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := sanctuaryWriteHandler(t, &sanctuaryWriteRepository{}, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "sanctuary@example.com", "user")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sanctuaries", strings.NewReader(`{"sanctuaryName":"x"}`))
@@ -100,7 +100,7 @@ func TestSanctuaryWriteRejectsInvalidAndNonAdmin(t *testing.T) {
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("invalid create status=%d", res.Code)
 	}
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	service, h = sanctuaryWriteHandler(t, &sanctuaryWriteRepository{item: sanctuary.Sanctuary{ID: id}}, user.User{ID: userID, IsActive: true})
 	token, _ = service.Issue(userID.Hex(), "sanctuary@example.com", "user")
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/sanctuaries/"+id.Hex(), nil)

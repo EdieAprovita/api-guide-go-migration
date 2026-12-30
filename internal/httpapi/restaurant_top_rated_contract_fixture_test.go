@@ -28,7 +28,7 @@ func TestRestaurantTopRatedContractFixture(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			repo := fakeReviewRepository{topRated: []review.Review{{Rating: 5}}}
 			if tc.Name == "dependency_failure" {
-				repo.topErr = errors.New("mongo unavailable")
+				repo.topErr = errors.New("postgres unavailable")
 			}
 			res := httptest.NewRecorder()
 			NewHandlerWithCatalogAndReview(fakeRepository{}, nil, nil, nil, nil, nil, nil, nil, nil, repo).

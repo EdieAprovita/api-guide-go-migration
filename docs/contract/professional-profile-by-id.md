@@ -8,7 +8,7 @@
 | `If-None-Match` coincide | 200 | se devuelve el cuerpo; Express no aplica 304 |
 | ObjectId ausente o inválido | 404 | `{success:false,message}` |
 | Documento inexistente | 404 | `{success:false,message}` |
-| Dependencia Mongo no disponible | 500 | `{success:false,message}` |
+| PostgreSQL no disponible | 500 | `{success:false,message}` |
 
 El mensaje de éxito se conserva literalmente como `Profession fetched successfully`
 por compatibilidad con Express. `data` conserva los campos anidados de contacto,

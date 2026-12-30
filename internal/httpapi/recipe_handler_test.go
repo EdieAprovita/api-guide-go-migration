@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeRecipeRepository struct {
@@ -34,7 +34,7 @@ func recipeHandler(repo recipe.Repository) http.Handler {
 }
 
 func TestRecipeByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/recipes/"+id.Hex(), nil)
 	res := httptest.NewRecorder()
 	recipeHandler(fakeRecipeRepository{item: recipe.Recipe{ID: id, Title: "Tacos"}}).ServeHTTP(res, req)
@@ -53,7 +53,7 @@ func TestRecipeByIDValidationAndNotFound(t *testing.T) {
 		want int
 	}{
 		{name: "invalid id", path: "/api/v1/recipes/nope", want: http.StatusNotFound},
-		{name: "missing document", path: "/api/v1/recipes/" + bson.NewObjectID().Hex(), want: http.StatusNotFound},
+		{name: "missing document", path: "/api/v1/recipes/" + objectid.NewObjectID().Hex(), want: http.StatusNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -66,16 +66,16 @@ func TestRecipeByIDValidationAndNotFound(t *testing.T) {
 }
 
 func TestRecipeByIDDependencyFailure(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
-	recipeHandler(fakeRecipeRepository{findErr: errors.New("mongo unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/recipes/"+id.Hex(), nil))
+	recipeHandler(fakeRecipeRepository{findErr: errors.New("postgres unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/recipes/"+id.Hex(), nil))
 	if res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)
 	}
 }
 
 func TestRecipeByIDNotModified(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := recipeHandler(fakeRecipeRepository{item: recipe.Recipe{ID: id, Title: "Tacos"}})
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/recipes/"+id.Hex(), nil))

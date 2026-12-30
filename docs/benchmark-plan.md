@@ -1,5 +1,8 @@
 # Plan de benchmark de Fase 2
 
+> Archivo histórico del port original. Describe decisiones y comprobaciones anteriores; no define el runtime actual. La implementación vigente usa PostgreSQL/PostGIS desde una base vacía. Consulta [architecture](architecture.md), [deployment baseline](deployment-baseline.md) y [migration status](migration-status.md).
+
+
 Comparar Node y Go con la misma región, datos sintéticos, CPU, memoria,
 concurrencia, límites de conexión y configuración equivalente a producción.
 

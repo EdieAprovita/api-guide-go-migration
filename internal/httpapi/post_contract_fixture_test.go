@@ -3,12 +3,12 @@ package httpapi
 import (
 	"embed"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/post"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 //go:embed testdata/post-by-id-cases.json
@@ -23,7 +23,7 @@ func TestPostByIDContractFixture(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	id, _ := bson.ObjectIDFromHex("000000000000000000000001")
+	id, _ := objectid.ObjectIDFromHex("000000000000000000000001")
 	item := post.Post{ID: id, Text: "Hola", Likes: []post.Like{}, Comments: []post.Comment{}}
 	h := postHandler(fakePostRepository{item: item})
 	for _, tc := range cases {

@@ -11,6 +11,7 @@
 | Role distinto de admin | 403 | No se elimina el restaurante |
 | ID inválido | 400 | No se elimina el restaurante |
 | Restaurante inexistente | 404 | No se elimina el restaurante |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Hay reseñas o elementos guardados relacionados | 409 | No se borra el restaurante ni sus datos relacionados |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
-El borrado se ejecuta contra el `_id` validado. Una lectura posterior devuelve `404`; Node continúa como escritor principal hasta completar staging, backup y rollback.
+El borrado se ejecuta contra el `_id` validado. Una lectura posterior devuelve `404`;

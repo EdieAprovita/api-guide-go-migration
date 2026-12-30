@@ -1,41 +1,29 @@
-# Tareas locales de cierre
+# Estado de tareas — PostgreSQL-native
 
-## Verificación consolidada — 2026-12-28
+## Implementado
 
-- [x] Ejecutar `scripts/verify-local.sh` fuera del sandbox con cachés temporales. Formato, vet, tests Go, build, pruebas Node y validación OpenAPI completaron correctamente.
-- [x] Ejecutar `go test -race ./...` fuera del sandbox. Todos los paquetes pasaron.
-- [x] Precisar que la pasada de 108 requests Postman es un smoke de superficie, no 108 recorridos de éxito con datos y permisos válidos.
-- [x] Registrar los límites de SMTP asíncrono ante cierre abrupto y coordinación de una sola instancia.
-- [x] Añadir CI de GitHub Actions para las verificaciones locales y race tests, sin despliegue.
-- [x] Ampliar el smoke opt-in con guardados y CRUD de reseñas sobre IDs de fixtures existentes.
+- [x] PostgreSQL/PostGIS como único backend de `cmd/api`; `POSTGRES_URL` es obligatorio.
+- [x] Repositorios de todos los dominios sobre un pool compartido.
+- [x] IDs propios aleatorios con representación JSON hex de 24 caracteres.
+- [x] Migraciones versionadas y comandos locales P0/P1/P3 con bases descartables.
+- [x] Redis opcional para refresh/cache; health/readiness de PostgreSQL.
+- [x] Retirar driver, repositorios, cliente, auditor e importador de la base anterior.
+- [x] CI usa solo PostgreSQL/PostGIS y no necesita servicio de base adicional.
+- [x] Documentar bootstrap vacío y registrar la decisión en ADR-001.
 
-Los gates de staging y producción quedan fuera del cierre local y se rastrean en [plan de migración](plan.md) y [estado de migración](../docs/migration-status.md).
+## Verificación pendiente tras retirada completa
 
-## Completadas
+- [ ] `sh scripts/verify-local.sh`.
+- [ ] `go test -race ./...`.
+- [ ] `go vet ./...` y `go build ./...`.
+- [ ] Runners P0/P1/P3 con PostgreSQL/PostGIS descartable.
+- [ ] Smoke de API con base vacía recién migrada, sin variables ni servicio de otra base.
+- [ ] Revisar OpenAPI, health/deep health, fixtures y todos los documentos activos.
+- [ ] Auditoría independiente del diff y de las consultas/constraints SQL.
 
-- [x] Probar el drenado HTTP con una solicitud en curso y `-race`.
-- [x] Alinear `rating` y `numReviews` en ficha, lista y búsqueda con las reseñas actuales.
-- [x] Añadir validación GeoJSON exacta, búsqueda por radio e índices `2dsphere` en las seis colecciones.
-- [x] Probar moderación HTTP con Mongo local, guardados de recetas y restaurantes, índices y aislamiento.
-- [x] Ejecutar `scripts/verify-local.sh` y las integraciones Mongo dirigidas con `-race`.
+## Despliegue externo
 
-## Pendientes por dependencias
+- [ ] Configurar PostgreSQL/rol/backup/probes/observabilidad en el entorno destino.
+- [ ] Ejecutar staging y aprobar backup/restore, límites, TLS y rollback antes de producción.
 
-- [x] Medir latencia con dataset sintético compartido; resultados Go/Express en [benchmark-plan.md](../docs/benchmark-plan.md).
-- [ ] Medición con perfil representativo de producción; no hay datos de tráfico autorizados para esta aplicación local.
-- [x] Evaluar índices candidatos con `explain` sobre dataset sintético; solo se conservaron índices que mejoraron consultas medidas.
-- [x] Recuperación SMTP local terminada y verificada contra un capturador SMTP de loopback; configuración remota rechazada.
-
-## Cierre de medición local — 2026-12-22
-
-- [x] Evaluar consultas e índices candidatos con `explain` en base temporal sintética. Resultados: [benchmark-plan.md](../docs/benchmark-plan.md).
-- [x] Registrar rendimiento HTTP local con dataset sintético; no usar estas cifras como benchmark de tráfico real o de paridad Go/Node.
-- [x] Confirmar que los índices declarados en los repositorios coinciden con los creados durante el ensayo.
-- [x] Comparación local Go/Express sobre una misma base sintética y endpoint común; ver [benchmark-plan.md](../docs/benchmark-plan.md).
-- [x] Recuperación SMTP local terminada y verificada contra un capturador SMTP de loopback; configuración remota rechazada.
-
-## Actualización de cierre — 2026-12-22
-
-- [x] Implementar recuperación con SMTP loopback, proteger contra enumeración, y probar reset/login con correo capturado local.
-- [x] Generar colección Postman con 108 operaciones del OpenAPI y ejecutar la pasada de superficie local (108 sin respuestas 5xx).
-- [x] Benchmark Go/Express local completado sobre datos sintéticos compartidos; ver [benchmark-plan.md](../docs/benchmark-plan.md).
+La base fresca queda vacía; no se ha aprobado ni añadido un seed de catálogo.

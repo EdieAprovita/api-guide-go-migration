@@ -9,6 +9,6 @@ Implementados en Go:
 - `GET /api/v1/professionalProfile/` → `Professions fetched successfully`,
   conservando el mensaje incorrecto existente en Node.
 
-Todos aceptan también la ruta sin slash final, leen Mongo mediante el cliente
+Todos aceptan también la ruta sin slash final, leen PostgreSQL mediante el cliente
 compartido y devuelven `404` ante fallos del servicio para preservar el mapeo
 legado de los controladores Express. No se agregaron filtros ni paginación.

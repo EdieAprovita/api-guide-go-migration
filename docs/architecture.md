@@ -1,35 +1,23 @@
-# Arquitectura de la base
+# PostgreSQL-native architecture
 
-La base mantiene la fuente de verdad en MongoDB y deja Redis fuera del primer
-piloto para evitar trasladar las dos claves de caché inconsistentes de Node.
-`net/http` recibe la petición, valida el ObjectId, el repositorio consulta la
-colección `restaurants` y el handler serializa el envelope público.
+The Go API uses PostgreSQL/PostGIS as its only database. `cmd/api` requires `POSTGRES_URL`, opens one `pgxpool`, and builds every repository against that pool. Redis remains optional for refresh tokens and read-through cache operations.
 
-## Cliente Mongo y ownership
+## Request path
 
-`cmd/api` crea un único `*mongo.Client` mediante `internal/mongodb.NewClient` y
-lo inyecta en los diez repositorios. Los repositorios sólo crean handles de
-colección; no crean ni cierran pools. Durante shutdown se cierra primero HTTP y
-después se ejecuta un único `Disconnect` del cliente compartido. Readiness hace
-`Ping` usando ese mismo cliente.
+```text
+Client → net/http → HTTP handler → domain repository → PostgreSQL/PostGIS
+```
 
-Los constructores basados en URI permanecen únicamente como compatibilidad
-legacy y están marcados `Deprecated`; código nuevo debe usar
-`NewMongoRepositoryWithClient`.
+`/health` checks the process. `/health/ready` and `/health/deep` check PostgreSQL; deep health reports Redis when configured. The API does not apply schema migrations during startup. Run `cmd/migrate-postgres` against a fresh database before starting the API.
 
-## Límites
+## IDs and schema
 
-- `cmd/api`: composición, señales y ciclo de vida.
-- `internal/config`: entorno validado.
-- `internal/httpapi`: rutas, status, headers y envelope HTTP.
-- `internal/restaurant`: contrato de dominio y adaptador Mongo.
+API IDs remain 24-character hexadecimal strings. `internal/objectid` owns parsing, JSON encoding and secure random generation without a database-specific ID library. PostgreSQL stores these values as text and enforces relationships, uniqueness and domain constraints with foreign keys, indexes and checks.
 
-## Texto alternativo del diagrama
+Catalog identities use `catalog_items`; spatial catalog data uses PostGIS geography, while nested contact and profile data uses JSONB. Reviews, helpful votes, saved items, posts and moderation history use relational tables and transactions.
 
-Cliente → HTTP handler → Repository → MongoDB. Health consulta el proceso;
-readiness consulta la disponibilidad de MongoDB. El handler no escribe datos y
-el adaptador conserva ObjectId, fechas, ubicación y campos opcionales.
+## Startup and shutdown
 
-Los dos diagramas son grafos dirigidos pequeños (cliente → servicio → dependencia),
-por lo que usan un layout Mermaid estable izquierda-a-derecha; no se usa force
-layout ni se reducen etiquetas para caber en una vista densa.
+`internal/config` validates the required PostgreSQL URL and optional Redis, auth, HTTP and email settings. The API creates a shared PostgreSQL pool, drains HTTP on shutdown, then closes the pool. Schema changes remain an explicit, versioned migration command.
+
+See [ADR-001](decisions/0001-postgresql-native-fresh-install.md) for the fresh-install decision and [migration status](migration-status.md) for verification evidence.

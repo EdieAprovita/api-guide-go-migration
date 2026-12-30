@@ -18,5 +18,5 @@ Express en esta ruta. Se rechazan campos desconocidos, JSON múltiple y recetas
 sin título, descripción, instrucciones, ingredientes o tiempo de cocción.
 
 La implementación mantiene `title` como clave única y convierte duplicados de
-Mongo en error de validación `400` para conservar el comportamiento del
+PostgreSQL en error de validación `400` para conservar el comportamiento del
 controlador Express.

@@ -1,34 +1,13 @@
-# Línea base de despliegue para el port
+# PostgreSQL deployment baseline
 
-## Evidencia observada
+La API Go requiere PostgreSQL con PostGIS y una base vacía por entorno. Aplicar las migraciones versionadas con `cmd/migrate-postgres` antes del arranque. La API no importa datos de otro servicio ni migra esquemas al iniciar.
 
-| Superficie | Valor actual | Riesgo para el port |
-| --- | --- | --- |
-| Docker/Cloud Run | `PORT=8080`, `EXPOSE 8080` | Es el candidato para el piloto Cloud Run. |
-| Kubernetes | contenedor y Service en `5001` | No coincide con Docker/Cloud Run; no mover tráfico hasta confirmar el entrypoint real. |
-| Probes Kubernetes | `/api/v1` | No equivale a `/health` ni `/health/ready`; puede ocultar una dependencia caída. |
-| Compose/API local | normalmente `5001` | Útil para desarrollo, no es evidencia de producción. |
-| CI | quality checks y tests con Redis; Mongo Memory Server | No demuestra el despliegue activo ni el router de producción. |
-| Cloud Run | documentación apunta a `europe-west1` | Confirmar servicio, revisión, región, secretos y porcentaje de tráfico con el propietario. |
+## Probes y operación
 
-## Gate antes de Fase 2
+- `/health` confirma que el proceso responde.
+- `/health/ready` y `/health/deep` verifican PostgreSQL.
+- Redis es opcional y se informa en deep health solo cuando está configurado.
+- Mantener `POSTGRES_URL`, secretos JWT y credenciales fuera del repositorio.
+- Antes de recibir tráfico, ejecutar el smoke fresh de PostgreSQL y comprobar registro y lecturas sintéticas.
 
-- Confirmar con `gcloud run services describe` el servicio, región, revisión activa,
-  puerto, probes, CPU/memoria, concurrencia, secretos y tráfico.
-- Confirmar si el ingreso permite enrutar solo `/api/v1/restaurants/{id}`. Si solo
-  reparte tráfico por revisión completa, mantener Go en staging.
-- Elegir una única pareja de probes para cada entorno y probar liveness sin Mongo
-  y readiness con Mongo caído/disponible.
-- Registrar rollback al porcentaje anterior y ejecutar una lectura después de una
-  escritura hecha por Node.
-
-El preflight local ahora completa sus 26 comprobaciones: 24 pasan, 1 queda como
-warning porque no se encuentra el servicio remoto y 1 no puede verificarse porque
-el daemon Docker de OrbStack no está activo. Esto no se interpreta como fallo del
-Dockerfile; requiere repetir el build con el daemon disponible.
-
-## No mezclado intencionalmente
-
-La actualización de MongoDB 6.0, la normalización de JWT/Redis y la corrección de
-la caché quedan como tareas separadas. Mezclarlas con el cambio de runtime haría
-imposible atribuir una regresión al port.
+Los despliegues deben conservar backups PostgreSQL y probar restauración en el mismo entorno. La API y su base se administran de forma independiente del servicio TypeScript.

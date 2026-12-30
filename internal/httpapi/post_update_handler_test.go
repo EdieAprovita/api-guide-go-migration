@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/post"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type postUpdater struct {
@@ -46,14 +46,14 @@ func (f *postUpdater) Update(_ context.Context, _ string, _ string, patch post.U
 	return f.item, nil
 }
 
-func postUpdateHandler(t *testing.T, repo *postUpdater, userID bson.ObjectID, users user.Repository) http.Handler {
+func postUpdateHandler(t *testing.T, repo *postUpdater, userID objectid.ObjectID, users user.Repository) http.Handler {
 	t.Helper()
 	service := auth.NewService(auth.Config{Secret: "test-secret", Issuer: "vegan-guide-api", Audience: "vegan-guide-client"})
 	return NewHandlerWithCatalogAndReviewAndAuth(nil, nil, nil, nil, nil, nil, nil, nil, repo, nil, users, service)
 }
 
 func TestUpdatePostUsesJWTOwnershipAndPreservesOmittedFields(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	repo := &postUpdater{item: post.Post{ID: postID, Username: &userID, Text: "Original", Name: "Name", Avatar: "old.png"}}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := postUpdateHandler(t, repo, userID, users)
@@ -73,7 +73,7 @@ func TestUpdatePostUsesJWTOwnershipAndPreservesOmittedFields(t *testing.T) {
 }
 
 func TestUpdatePostAcceptsCookieAndMapsErrors(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	for _, tc := range []struct {
 		name string
@@ -82,7 +82,7 @@ func TestUpdatePostAcceptsCookieAndMapsErrors(t *testing.T) {
 	}{
 		{name: "forbidden", err: post.ErrForbidden, want: http.StatusForbidden},
 		{name: "missing post", err: post.ErrNotFound, want: http.StatusNotFound},
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := postUpdateHandler(t, &postUpdater{item: post.Post{ID: postID}, err: tc.err}, userID, users)
@@ -98,7 +98,7 @@ func TestUpdatePostAcceptsCookieAndMapsErrors(t *testing.T) {
 }
 
 func TestUpdatePostRejectsInvalidIDAuthMethodAndPayload(t *testing.T) {
-	postID, userID := bson.NewObjectID(), bson.NewObjectID()
+	postID, userID := objectid.NewObjectID(), objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	for _, tc := range []struct {
 		name   string

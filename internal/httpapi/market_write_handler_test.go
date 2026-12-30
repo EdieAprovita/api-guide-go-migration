@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/market"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type marketWriteRepository struct{ item market.Market }
@@ -27,7 +27,7 @@ func (r *marketWriteRepository) List(context.Context) ([]market.Market, error) {
 func (r *marketWriteRepository) Ready(context.Context) error { return nil }
 func (r *marketWriteRepository) Create(_ context.Context, item market.Market) (market.Market, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.item = item
 	return item, nil
@@ -58,7 +58,7 @@ func marketWriteHandler(t *testing.T, repo *marketWriteRepository, current user.
 }
 
 func TestMarketCRUDUsesJWTAndAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &marketWriteRepository{}
 	service, h := marketWriteHandler(t, repo, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "market@example.com", "user")
@@ -70,7 +70,7 @@ func TestMarketCRUDUsesJWTAndAdmin(t *testing.T) {
 		t.Fatalf("create status=%d item=%+v", res.Code, repo.item)
 	}
 
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	service, h = marketWriteHandler(t, repo, user.User{ID: adminID, IsActive: true, IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "admin")
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/markets/"+repo.item.ID.Hex(), strings.NewReader(`{"marketName":"Mercado actualizado"}`))
@@ -90,7 +90,7 @@ func TestMarketCRUDUsesJWTAndAdmin(t *testing.T) {
 }
 
 func TestMarketWriteRejectsInvalidAndNonAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := marketWriteHandler(t, &marketWriteRepository{}, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "market@example.com", "user")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/markets", strings.NewReader(`{"marketName":"x"}`))
@@ -107,7 +107,7 @@ func TestMarketWriteRejectsInvalidAndNonAdmin(t *testing.T) {
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("one-coordinate location status=%d, want 400", res.Code)
 	}
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	service, h = marketWriteHandler(t, &marketWriteRepository{item: market.Market{ID: id}}, user.User{ID: userID, IsActive: true})
 	token, _ = service.Issue(userID.Hex(), "market@example.com", "user")
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/markets/"+id.Hex(), nil)

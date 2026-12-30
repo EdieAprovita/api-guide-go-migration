@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/business"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type businessUpdateRequest struct {
@@ -53,7 +53,7 @@ func (h *Handler) updateBusiness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/businesses/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -136,16 +136,12 @@ func (h *Handler) deleteBusiness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/businesses/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
 	if _, err := deleter.Delete(ctx, id); err != nil {
-		if errors.Is(err, business.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "Business not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "Unable delete business")
+		writeCatalogDeleteError(w, err, business.ErrNotFound, business.ErrConflict, "Business not found", "Unable delete business")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Business deleted successfully"})

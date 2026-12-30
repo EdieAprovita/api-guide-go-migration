@@ -23,6 +23,6 @@ Debe enviarse al menos un campo. `text` se recorta y admite 1–5000 caracteres 
 | Usuario inexistente | 404 | No se modifica el post |
 | ID o payload inválido | 400 | No se modifica el post |
 | Post inexistente | 404 | No se modifica el post |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
-La operación usa un filtro Mongo atómico por `_id` y `username`, preserva `likes`/`comments` y actualiza `updatedAt`. Node continúa siendo el escritor principal hasta completar staging, backup, canary y rollback.
+La operación actualiza el post por `_id` y `username`, preserva `likes`/`comments` y actualiza `updatedAt`.

@@ -13,6 +13,6 @@
 | Restaurante inexistente | 404 | No se modifica el restaurante |
 | Payload inválido/desconocido | 400 | No se modifica el restaurante |
 | Nombre duplicado | 409 | No se modifica el restaurante |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
 El patch permite `restaurantName`, `address`, `location`, `contact`, `cuisine`, `budget` y `rating`. Preserva `author`, `reviews`, `numReviews`, `createdAt` y los campos omitidos. La geocodificación externa no se ejecuta en esta slice; `location` debe venir validada como GeoJSON Point.

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/doctor"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type doctorWriteRepository struct{ item doctor.Doctor }
@@ -27,7 +27,7 @@ func (r *doctorWriteRepository) List(context.Context) ([]doctor.Doctor, error) {
 func (r *doctorWriteRepository) Ready(context.Context) error { return nil }
 func (r *doctorWriteRepository) Create(_ context.Context, item doctor.Doctor) (doctor.Doctor, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	r.item = item
 	return item, nil
@@ -58,7 +58,7 @@ func doctorWriteHandler(t *testing.T, repo *doctorWriteRepository, current user.
 }
 
 func TestDoctorCRUDUsesJWTAndAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	repo := &doctorWriteRepository{}
 	service, h := doctorWriteHandler(t, repo, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "doctor@example.com", "user")
@@ -70,7 +70,7 @@ func TestDoctorCRUDUsesJWTAndAdmin(t *testing.T) {
 		t.Fatalf("create status=%d item=%+v", res.Code, repo.item)
 	}
 
-	adminID := bson.NewObjectID()
+	adminID := objectid.NewObjectID()
 	service, h = doctorWriteHandler(t, repo, user.User{ID: adminID, IsActive: true, IsAdmin: true})
 	token, _ = service.Issue(adminID.Hex(), "admin@example.com", "admin")
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/doctors/"+repo.item.ID.Hex(), strings.NewReader(`{"specialty":"Cardiología"}`))
@@ -90,7 +90,7 @@ func TestDoctorCRUDUsesJWTAndAdmin(t *testing.T) {
 }
 
 func TestDoctorWriteRejectsInvalidAndNonAdmin(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	service, h := doctorWriteHandler(t, &doctorWriteRepository{}, user.User{ID: userID, IsActive: true})
 	token, _ := service.Issue(userID.Hex(), "doctor@example.com", "user")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/doctors", strings.NewReader(`{"doctorName":"x"}`))
@@ -100,7 +100,7 @@ func TestDoctorWriteRejectsInvalidAndNonAdmin(t *testing.T) {
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("invalid create status=%d", res.Code)
 	}
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	service, h = doctorWriteHandler(t, &doctorWriteRepository{item: doctor.Doctor{ID: id}}, user.User{ID: userID, IsActive: true})
 	token, _ = service.Issue(userID.Hex(), "doctor@example.com", "user")
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/doctors/"+id.Hex(), nil)

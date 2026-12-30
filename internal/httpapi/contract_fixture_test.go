@@ -3,12 +3,12 @@ package httpapi
 import (
 	"embed"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 //go:embed testdata/restaurant-by-id-cases.json
@@ -29,7 +29,7 @@ func TestRestaurantByIDContractFixture(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	id, _ := bson.ObjectIDFromHex("000000000000000000000001")
+	id, _ := objectid.ObjectIDFromHex("000000000000000000000001")
 	h := NewHandler(fakeRepository{item: restaurant.Restaurant{ID: id, RestaurantName: "Verde"}})
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {

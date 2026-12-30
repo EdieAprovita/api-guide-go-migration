@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/business"
 	"github.com/eacm/api-guide-go-migration/internal/doctor"
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeDoctorRepository struct {
@@ -49,7 +49,7 @@ func TestDoctorList(t *testing.T) {
 }
 
 func TestDoctorByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandlerWithCatalog(fakeRepository{}, nil, fakeDoctorRepository{item: doctor.Doctor{ID: id, DoctorName: "Dra. Verde"}})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/doctors/"+id.Hex(), nil))
@@ -65,7 +65,7 @@ func TestDoctorByIDValidationAndNotFound(t *testing.T) {
 		status int
 	}{
 		{"/api/v1/doctors/not-an-object-id", http.StatusBadRequest},
-		{"/api/v1/doctors/" + bson.NewObjectID().Hex(), http.StatusNotFound},
+		{"/api/v1/doctors/" + objectid.NewObjectID().Hex(), http.StatusNotFound},
 	} {
 		res := httptest.NewRecorder()
 		h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, test.path, nil))

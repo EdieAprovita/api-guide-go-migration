@@ -12,7 +12,7 @@ Ambas rutas requieren un access token Bearer o cookie `jwt`.
 | `DELETE /api/v1/reviews/:id/helpful` | Voto válido | 200 | `{success:true,data:review}` |
 | `DELETE /api/v1/reviews/:id/helpful` | Review o voto inexistente | 404 | Error de recurso |
 
-El usuario se obtiene exclusivamente del JWT. Mongo usa operaciones atómicas
+El usuario se obtiene exclusivamente del JWT. PostgreSQL usa operaciones atómicas
 `$addToSet`/`$pull` y ajusta `helpfulCount` en la misma operación. La invalidación
 de cache de reviews queda pendiente porque Go aún no comparte el cache de Node.
 El incremento/decremento supone que los documentos legacy ya mantienen

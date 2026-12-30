@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func (h *Handler) deleteRestaurant(w http.ResponseWriter, r *http.Request) {
@@ -54,16 +54,12 @@ func (h *Handler) deleteRestaurant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Restaurant ID required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
 	if _, err := deleter.Delete(ctx, id); err != nil {
-		if errors.Is(err, restaurant.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "Restaurant not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "Unable delete restaurant")
+		writeCatalogDeleteError(w, err, restaurant.ErrNotFound, restaurant.ErrConflict, "Restaurant not found", "Unable delete restaurant")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Restaurant deleted successfully"})

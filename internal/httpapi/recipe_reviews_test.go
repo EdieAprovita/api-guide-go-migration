@@ -2,13 +2,13 @@ package httpapi
 
 import (
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func recipeReviewsHandler(recipeRepo recipe.Repository, reviewRepo review.Repository) http.Handler {
@@ -16,7 +16,7 @@ func recipeReviewsHandler(recipeRepo recipe.Repository, reviewRepo review.Reposi
 }
 
 func TestRecipeReviews(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := recipeReviewsHandler(
 		fakeRecipeRepository{item: recipe.Recipe{ID: id, Title: "Tacos"}},
 		fakeReviewRepository{},
@@ -29,7 +29,7 @@ func TestRecipeReviews(t *testing.T) {
 }
 
 func TestRecipeReviewsValidationAndNotFound(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name string
 		path string
@@ -38,7 +38,7 @@ func TestRecipeReviewsValidationAndNotFound(t *testing.T) {
 	}{
 		{name: "invalid id", path: "/api/v1/recipes/nope/reviews", repo: fakeRecipeRepository{}, want: http.StatusBadRequest},
 		{name: "missing recipe", path: "/api/v1/recipes/" + id.Hex() + "/reviews", repo: fakeRecipeRepository{}, want: http.StatusNotFound},
-		{name: "dependency failure", path: "/api/v1/recipes/" + id.Hex() + "/reviews", repo: fakeRecipeRepository{findErr: errors.New("mongo unavailable")}, want: http.StatusInternalServerError},
+		{name: "dependency failure", path: "/api/v1/recipes/" + id.Hex() + "/reviews", repo: fakeRecipeRepository{findErr: errors.New("postgres unavailable")}, want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -51,11 +51,11 @@ func TestRecipeReviewsValidationAndNotFound(t *testing.T) {
 }
 
 func TestRecipeReviewsListDependencyFailure(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	res := httptest.NewRecorder()
 	recipeReviewsHandler(
 		fakeRecipeRepository{item: recipe.Recipe{ID: id}},
-		fakeReviewRepository{findErr: errors.New("mongo unavailable")},
+		fakeReviewRepository{findErr: errors.New("postgres unavailable")},
 	).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/recipes/"+id.Hex()+"/reviews", nil))
 	if res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)

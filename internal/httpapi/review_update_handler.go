@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/eacm/api-guide-go-migration/internal/review"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type reviewUpdateRequest struct {
@@ -67,7 +67,7 @@ func (h *Handler) updateReview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Not authorized access this route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized access this route")
 		return
@@ -95,7 +95,7 @@ func (h *Handler) updateReview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Review ID required")
 		return
 	}
-	if _, err := bson.ObjectIDFromHex(id); err != nil {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid review ID format")
 		return
 	}

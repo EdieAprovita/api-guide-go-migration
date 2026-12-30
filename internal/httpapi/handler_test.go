@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type fakeRepository struct {
@@ -23,7 +23,7 @@ type fakeRepository struct {
 }
 
 func TestRestaurantDetailUsesReviewCollectionSummary(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandlerWithCatalogAndReview(fakeRepository{item: restaurant.Restaurant{ID: id, Rating: 2, NumReviews: 9}}, nil, nil, nil, nil, nil, nil, nil, nil, fakeReviewRepository{stats: review.Stats{TotalReviews: 3, AverageRating: 4.5, RatingDistribution: map[string]int{"1": 0, "2": 0, "3": 0, "4": 1, "5": 2}}})
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/"+id.Hex(), nil))
@@ -71,16 +71,40 @@ func TestHealth(t *testing.T) {
 func TestReadinessFailure(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
 	res := httptest.NewRecorder()
-	NewHandler(fakeRepository{readyErr: errors.New("mongo down")}).ServeHTTP(res, req)
+	NewHandler(fakeRepository{readyErr: errors.New("postgres unavailable")}).ServeHTTP(res, req)
 	if res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d", res.Code)
+	}
+}
+
+func TestConfiguredPostgresHealthDependency(t *testing.T) {
+	handler := WithHealthDependency(NewHandler(fakeRepository{}), "postgres", func(context.Context) error {
+		return errors.New("postgres unavailable")
+	})
+	ready := httptest.NewRecorder()
+	handler.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/health/ready", nil))
+	if ready.Code != http.StatusServiceUnavailable {
+		t.Fatalf("readiness status = %d, want %d", ready.Code, http.StatusServiceUnavailable)
+	}
+	deep := httptest.NewRecorder()
+	handler.ServeHTTP(deep, httptest.NewRequest(http.MethodGet, "/health/deep", nil))
+	if deep.Code != http.StatusServiceUnavailable {
+		t.Fatalf("deep health status = %d, want %d", deep.Code, http.StatusServiceUnavailable)
+	}
+	var body struct {
+		Services map[string]bool `json:"services"`
+	}
+	if err := json.NewDecoder(deep.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Services["postgres"] {
+		t.Fatal("deep health reported unavailable PostgreSQL as healthy")
 	}
 }
 
 func TestDeepHealthHealthy(t *testing.T) {
 	res := httptest.NewRecorder()
 	NewHandler(fakeRepository{}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/health/deep", nil))
-
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
@@ -88,12 +112,10 @@ func TestDeepHealthHealthy(t *testing.T) {
 		t.Fatalf("content type = %q, want application/json", got)
 	}
 	var body struct {
-		Status   string `json:"status"`
-		Uptime   string `json:"uptime"`
-		Services struct {
-			MongoDB bool `json:"mongodb"`
-		} `json:"services"`
-		Memory struct {
+		Status   string          `json:"status"`
+		Uptime   string          `json:"uptime"`
+		Services map[string]bool `json:"services"`
+		Memory   struct {
 			RSS       string `json:"rss"`
 			HeapUsed  string `json:"heapUsed"`
 			HeapTotal string `json:"heapTotal"`
@@ -102,7 +124,7 @@ func TestDeepHealthHealthy(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Status != "healthy" || !body.Services.MongoDB {
+	if body.Status != "healthy" || !body.Services["postgres"] {
 		t.Fatalf("unexpected health body: %+v", body)
 	}
 	if !strings.HasSuffix(body.Uptime, " minutes") || !strings.HasSuffix(body.Memory.RSS, "MB") || !strings.HasSuffix(body.Memory.HeapUsed, "MB") || !strings.HasSuffix(body.Memory.HeapTotal, "MB") {
@@ -110,29 +132,26 @@ func TestDeepHealthHealthy(t *testing.T) {
 	}
 }
 
-func TestDeepHealthDegradedWhenMongoUnavailable(t *testing.T) {
+func TestDeepHealthDegradedWhenPostgresUnavailable(t *testing.T) {
 	res := httptest.NewRecorder()
-	NewHandler(fakeRepository{readyErr: errors.New("mongo down")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/health/deep", nil))
-
+	NewHandler(fakeRepository{readyErr: errors.New("postgres unavailable")}).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/health/deep", nil))
 	if res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusServiceUnavailable)
 	}
 	var body struct {
-		Status   string `json:"status"`
-		Services struct {
-			MongoDB bool `json:"mongodb"`
-		} `json:"services"`
+		Status   string          `json:"status"`
+		Services map[string]bool `json:"services"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Status != "degraded" || body.Services.MongoDB {
+	if body.Status != "degraded" || body.Services["postgres"] {
 		t.Fatalf("unexpected degraded health body: %+v", body)
 	}
 }
 
 func TestRestaurantByID(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/"+id.Hex(), nil)
 	res := httptest.NewRecorder()
 	NewHandler(fakeRepository{item: restaurant.Restaurant{ID: id, RestaurantName: "Verde"}}).ServeHTTP(res, req)
@@ -145,7 +164,7 @@ func TestRestaurantByID(t *testing.T) {
 }
 
 func TestRestaurantList(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandler(fakeRepository{items: []restaurant.Restaurant{{ID: id, RestaurantName: "Verde"}}})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants", nil))
@@ -169,7 +188,7 @@ func TestRestaurantList(t *testing.T) {
 }
 
 func TestRestaurantListDependencyFailure(t *testing.T) {
-	h := NewHandler(fakeRepository{listErr: errors.New("mongo down")})
+	h := NewHandler(fakeRepository{listErr: errors.New("postgres down")})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants", nil))
 	if res.Code != http.StatusNotFound {
@@ -216,7 +235,7 @@ func TestRestaurantByIDValidationAndNotFound(t *testing.T) {
 		status int
 	}{
 		{"/api/v1/restaurants/nope", http.StatusBadRequest},
-		{"/api/v1/restaurants/" + bson.NewObjectID().Hex(), http.StatusNotFound},
+		{"/api/v1/restaurants/" + objectid.NewObjectID().Hex(), http.StatusNotFound},
 	} {
 		res := httptest.NewRecorder()
 		h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, test.path, nil))
@@ -227,7 +246,7 @@ func TestRestaurantByIDValidationAndNotFound(t *testing.T) {
 }
 
 func TestRestaurantByIDNotModified(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandler(fakeRepository{item: restaurant.Restaurant{ID: id, RestaurantName: "Verde"}})
 	first := httptest.NewRecorder()
 	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/restaurants/"+id.Hex(), nil))

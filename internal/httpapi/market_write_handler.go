@@ -3,11 +3,11 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/market"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type marketCreateRequest struct {
@@ -42,7 +42,7 @@ func (h *Handler) createMarket(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Not authorized access route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
@@ -87,7 +87,7 @@ func (h *Handler) updateMarket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/markets/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -131,16 +131,12 @@ func (h *Handler) deleteMarket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/markets/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
 	if _, err := deleter.Delete(ctx, id); err != nil {
-		if errors.Is(err, market.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "Market not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeCatalogDeleteError(w, err, market.ErrNotFound, market.ErrConflict, "Market not found", "Unable delete market")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Market deleted successfully"})

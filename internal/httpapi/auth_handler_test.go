@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -37,7 +37,7 @@ func (f *fakeUserRepository) FindByID(_ context.Context, id string) (user.User, 
 
 func (f *fakeUserRepository) Create(_ context.Context, item user.User) (user.User, error) {
 	if item.ID.IsZero() {
-		item.ID = bson.NewObjectID()
+		item.ID = objectid.NewObjectID()
 	}
 	if _, err := f.FindByEmail(context.Background(), item.Email); err == nil {
 		return user.User{}, user.ErrConflict
@@ -104,7 +104,7 @@ func TestLoginRejectsInvalidCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	repo := &fakeUserRepository{users: map[string]user.User{id.Hex(): {ID: id, Email: "green@example.com", Password: string(hash), IsActive: true}}}
 	h := newAuthTestHandler(repo)
 	res := httptest.NewRecorder()

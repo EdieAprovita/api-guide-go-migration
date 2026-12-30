@@ -3,13 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/eacm/api-guide-go-migration/internal/professionalprofile"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type professionalProfileCreateRequest struct {
@@ -95,7 +95,7 @@ func (h *Handler) updateProfessionalProfile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/professionalProfile/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -133,7 +133,7 @@ func (h *Handler) deleteProfessionalProfile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/professionalProfile/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}

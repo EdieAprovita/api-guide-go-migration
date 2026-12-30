@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/profession"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type professionCreateRequest struct {
@@ -43,7 +43,7 @@ func (h *Handler) createProfession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Not authorized access route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
@@ -84,7 +84,7 @@ func (h *Handler) updateProfession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/professions/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
@@ -122,16 +122,12 @@ func (h *Handler) deleteProfession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/professions/")
-	if _, err := bson.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
+	if _, err := objectid.ObjectIDFromHex(id); err != nil || id == "" || strings.Contains(id, "/") {
 		writeError(w, http.StatusBadRequest, "Invalid ID format")
 		return
 	}
 	if _, err := deleter.Delete(ctx, id); err != nil {
-		if errors.Is(err, profession.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "Profession not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeCatalogDeleteError(w, err, profession.ErrNotFound, profession.ErrConflict, "Profession not found", "Unable delete profession")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Profession deleted successfully"})

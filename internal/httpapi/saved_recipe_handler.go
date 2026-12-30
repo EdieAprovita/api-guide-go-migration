@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/saved"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 const savedRecipesPath = "/api/v1/saved/recipes"
@@ -32,7 +32,7 @@ func WithSavedRecipes(next http.Handler, repository saved.Repository, recipes re
 			writeError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
-		userID, err := bson.ObjectIDFromHex(claims.UserID)
+		userID, err := objectid.ObjectIDFromHex(claims.UserID)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "invalid user token")
 			return
@@ -60,7 +60,7 @@ func WithSavedRecipes(next http.Handler, repository saved.Repository, recipes re
 				writeError(w, http.StatusBadRequest, "invalid recipe id")
 				return
 			}
-			recipeID, err := bson.ObjectIDFromHex(input.RecipeID)
+			recipeID, err := objectid.ObjectIDFromHex(input.RecipeID)
 			if err != nil {
 				writeError(w, http.StatusBadRequest, "invalid recipe id")
 				return
@@ -86,7 +86,7 @@ func WithSavedRecipes(next http.Handler, repository saved.Repository, recipes re
 			return
 		}
 		if r.Method == http.MethodDelete && remainder != "" {
-			recipeID, err := bson.ObjectIDFromHex(strings.Trim(remainder, "/"))
+			recipeID, err := objectid.ObjectIDFromHex(strings.Trim(remainder, "/"))
 			if err != nil {
 				writeError(w, http.StatusBadRequest, "invalid recipe id")
 				return

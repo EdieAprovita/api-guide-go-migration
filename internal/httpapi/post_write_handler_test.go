@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/auth"
 	"github.com/eacm/api-guide-go-migration/internal/post"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type postCreator struct {
@@ -35,7 +35,7 @@ func (f *postCreator) Create(_ context.Context, item post.Post) (post.Post, erro
 	}
 	f.created = item
 	if f.created.ID.IsZero() {
-		f.created.ID = bson.NewObjectID()
+		f.created.ID = objectid.NewObjectID()
 	}
 	return f.created, nil
 }
@@ -57,7 +57,7 @@ func postCreateHandler(t *testing.T, posts post.Repository, users user.Repositor
 }
 
 func TestCreatePostDerivesUsernameFromJWT(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	creator := &postCreator{}
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := postCreateHandler(t, creator, users)
@@ -77,7 +77,7 @@ func TestCreatePostDerivesUsernameFromJWT(t *testing.T) {
 }
 
 func TestCreatePostAcceptsCookieAndMapsErrors(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	request := func(t *testing.T, creator *postCreator) *httptest.ResponseRecorder {
 		t.Helper()
@@ -96,7 +96,7 @@ func TestCreatePostAcceptsCookieAndMapsErrors(t *testing.T) {
 		err  error
 		want int
 	}{
-		{name: "dependency", err: errors.New("mongo unavailable"), want: http.StatusInternalServerError},
+		{name: "dependency", err: errors.New("postgres unavailable"), want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if res := request(t, &postCreator{err: tc.err}); res.Code != tc.want {
@@ -107,7 +107,7 @@ func TestCreatePostAcceptsCookieAndMapsErrors(t *testing.T) {
 }
 
 func TestCreatePostRejectsAuthAndPayloadErrors(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: true}}}
 	h := postCreateHandler(t, &postCreator{}, users)
 	for _, tc := range []struct {
@@ -136,7 +136,7 @@ func TestCreatePostRejectsAuthAndPayloadErrors(t *testing.T) {
 }
 
 func TestCreatePostRejectsInactiveUserAndNonPost(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{userID.Hex(): {ID: userID, IsActive: false}}}
 	h := postCreateHandler(t, &postCreator{}, users)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/posts", strings.NewReader(`{"text":"Contenido válido"}`))

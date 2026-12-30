@@ -12,11 +12,9 @@ El autor se deriva del JWT; `author`, `entity`, `entityType` y `restaurant` envi
 | Restaurant ID inválido | 400 | La escritura no ocurre |
 | Restaurante inexistente | 404 | La escritura no ocurre |
 | Body desconocido o inválido | 400 | La escritura no ocurre |
-| Mismo autor y restaurante | 409 | La unicidad se garantiza con el índice Mongo |
-| Error de Mongo | 500 | No se expone el detalle interno |
+| Mismo autor y restaurante | 409 | La unicidad se garantiza con el índice PostgreSQL |
+| Error de PostgreSQL | 500 | No se expone el detalle interno |
 
 El body acepta `rating` entero `1..5`, `title` de `5..100` caracteres, `content` de `10..1000`, `visitDate` no futura, `recommendedDishes` con elementos de hasta 50 y `tags` con elementos de hasta 30. Los valores de texto se recortan antes de persistir.
 
-El write persiste `entityType: "Restaurant"`, `entity: restaurantId` y el alias legacy `restaurant: restaurantId`, además del `author` del JWT. Tras una creación válida se intenta invalidar la caché de reviews; un fallo de Redis no revierte el write Mongo ni cambia el 201.
-
-Node continúa como escritor principal hasta validar este contrato en staging, read-after-write, backup, rollback y observabilidad.
+El write persiste `entityType: "Restaurant"`, `entity: restaurantId` y el alias legacy `restaurant: restaurantId`, además del `author` del JWT. Tras una creación válida se intenta invalidar la caché de reviews; un fallo de Redis no revierte el write PostgreSQL ni cambia el 201.

@@ -1,4 +1,6 @@
-# Inventario de dominios y orden de migración
+> Inventario de referencia del port HTTP; el orden de migración descrito aquí ya concluyó. La API Go arranca sobre una base PostgreSQL vacía.
+
+# Inventario histórico de dominios del port
 
 Fuente: montajes reales de `src/app.ts`, routers de `src/routes` y
 `swagger.yaml`. El contrato contiene 62 paths y 97 operaciones. Swagger marca
@@ -10,7 +12,7 @@ seguridad antes de generar clientes.
 
 | Dominio | Lecturas | Escrituras | Política observada | Orden |
 | --- | --- | --- | --- | ---: |
-| Health | `/health`, `/health/ready`, `/health/deep` | ninguna | público; readiness depende de Mongo | 0 |
+| Health | `/health`, `/health/ready`, `/health/deep` | ninguna | público; readiness depende de PostgreSQL | 0 |
 | Restaurantes | lista, top-rated, ficha, reseñas | crear, actualizar, borrar, reseñas | lecturas públicas; escritura `protect`; update/delete `admin` | 1 |
 | Negocios | lista/ficha | CRUD y reseñas | lectura pública; escritura `protect`; update/delete `admin` | 1 |
 | Doctores | lista/ficha | CRUD y reseñas | lectura pública; escritura `protect`; update/delete `admin` | 1 |

@@ -3,12 +3,12 @@ package httpapi
 import (
 	"embed"
 	"encoding/json"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 //go:embed testdata/review-by-id-cases.json
@@ -23,8 +23,8 @@ func TestReviewByIDContractFixture(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	id, _ := bson.ObjectIDFromHex("000000000000000000000001")
-	item := review.Review{ID: id, Rating: 5, Title: "Excelente", Content: "Muy recomendable", RecommendedDishes: []string{}, Tags: []string{}, HelpfulVotes: []bson.ObjectID{}}
+	id, _ := objectid.ObjectIDFromHex("000000000000000000000001")
+	item := review.Review{ID: id, Rating: 5, Title: "Excelente", Content: "Muy recomendable", RecommendedDishes: []string{}, Tags: []string{}, HelpfulVotes: []objectid.ObjectID{}}
 	h := reviewHandler(fakeReviewRepository{item: item})
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {

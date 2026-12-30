@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/eacm/api-guide-go-migration/internal/business"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type businessReviewRepository struct {
@@ -26,8 +26,8 @@ func (r businessReviewRepository) FindByID(context.Context, string) (business.Bu
 func (businessReviewRepository) Ready(context.Context) error { return nil }
 
 func TestCreateBusinessReviewUsesJWTAndSupportsLegacyAlias(t *testing.T) {
-	businessID := bson.NewObjectID()
-	userID := bson.NewObjectID()
+	businessID := objectid.NewObjectID()
+	userID := objectid.NewObjectID()
 	reviews := &restaurantReviewCreator{}
 	users := &fakeUserRepository{users: map[string]user.User{
 		userID.Hex(): {ID: userID, IsActive: true},
@@ -57,12 +57,12 @@ func TestCreateBusinessReviewUsesJWTAndSupportsLegacyAlias(t *testing.T) {
 }
 
 func TestCreateBusinessReviewRejectsInvalidID(t *testing.T) {
-	userID := bson.NewObjectID()
+	userID := objectid.NewObjectID()
 	users := &fakeUserRepository{users: map[string]user.User{
 		userID.Hex(): {ID: userID, IsActive: true},
 	}}
 	h := NewHandlerWithCatalogAndReviewAndAuth(
-		fakeRepository{}, businessReviewRepository{item: business.Business{ID: bson.NewObjectID()}},
+		fakeRepository{}, businessReviewRepository{item: business.Business{ID: objectid.NewObjectID()}},
 		nil, nil, nil, nil, nil, nil, nil,
 		&restaurantReviewCreator{}, users, testReviewAuthService(t),
 	)

@@ -11,7 +11,7 @@ controlador (`reviewId`); se corrigió para que la lectura sea operativa.
 | `If-None-Match` coincide | 200 | se devuelve el cuerpo; Express no aplica 304 |
 | ObjectId inválido | 400 | `{success:false,message}` |
 | Documento inexistente | 404 | `{success:false,message}` |
-| Dependencia Mongo no disponible | 500 | `{success:false,message}` |
+| PostgreSQL no disponible | 500 | `{success:false,message}` |
 
 `data` conserva rating, título, contenido, visita, entidad polimórfica,
 autor, tags, votos útiles y timestamps. La población de `author` desde Redis o

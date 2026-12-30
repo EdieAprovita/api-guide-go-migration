@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/eacm/api-guide-go-migration/internal/restaurant"
 	"github.com/eacm/api-guide-go-migration/internal/saved"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 const savedRestaurantsPath = "/api/v1/saved/restaurants"
@@ -32,7 +32,7 @@ func WithSavedRestaurants(next http.Handler, repository saved.Repository, restau
 			writeError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
-		userID, err := bson.ObjectIDFromHex(claims.UserID)
+		userID, err := objectid.ObjectIDFromHex(claims.UserID)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "invalid user token")
 			return
@@ -60,7 +60,7 @@ func WithSavedRestaurants(next http.Handler, repository saved.Repository, restau
 				writeError(w, http.StatusBadRequest, "invalid restaurant id")
 				return
 			}
-			restaurantID, err := bson.ObjectIDFromHex(input.RestaurantID)
+			restaurantID, err := objectid.ObjectIDFromHex(input.RestaurantID)
 			if err != nil {
 				writeError(w, http.StatusBadRequest, "invalid restaurant id")
 				return
@@ -82,7 +82,7 @@ func WithSavedRestaurants(next http.Handler, repository saved.Repository, restau
 			return
 		}
 		if r.Method == http.MethodDelete && strings.Count(strings.Trim(remainder, "/"), "/") == 0 && strings.Trim(remainder, "/") != "" {
-			restaurantID, err := bson.ObjectIDFromHex(strings.Trim(remainder, "/"))
+			restaurantID, err := objectid.ObjectIDFromHex(strings.Trim(remainder, "/"))
 			if err != nil {
 				writeError(w, http.StatusBadRequest, "invalid restaurant id")
 				return

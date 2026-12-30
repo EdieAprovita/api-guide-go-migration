@@ -3,13 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/eacm/api-guide-go-migration/internal/recipe"
 	"github.com/eacm/api-guide-go-migration/internal/review"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type recipeStatsReviewRepository struct {
@@ -30,7 +30,7 @@ func (f recipeStatsReviewRepository) GetStats(context.Context, string, string) (
 }
 
 func TestRecipeReviewStats(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	h := NewHandlerWithCatalogAndReview(fakeRepository{}, nil, nil, nil, fakeRecipeRepository{item: recipe.Recipe{ID: id}}, nil, nil, nil, nil, recipeStatsReviewRepository{})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/recipes/"+id.Hex()+"/reviews/stats", nil))
@@ -40,7 +40,7 @@ func TestRecipeReviewStats(t *testing.T) {
 }
 
 func TestRecipeReviewStatsValidationAndErrors(t *testing.T) {
-	id := bson.NewObjectID()
+	id := objectid.NewObjectID()
 	for _, tc := range []struct {
 		name    string
 		path    string
@@ -50,8 +50,8 @@ func TestRecipeReviewStatsValidationAndErrors(t *testing.T) {
 	}{
 		{name: "invalid id", path: "/api/v1/recipes/nope/reviews/stats", repo: fakeRecipeRepository{}, reviews: recipeStatsReviewRepository{}, want: http.StatusBadRequest},
 		{name: "missing recipe", path: "/api/v1/recipes/" + id.Hex() + "/reviews/stats", repo: fakeRecipeRepository{}, reviews: recipeStatsReviewRepository{}, want: http.StatusNotFound},
-		{name: "recipe dependency failure", path: "/api/v1/recipes/" + id.Hex() + "/reviews/stats", repo: fakeRecipeRepository{findErr: errors.New("mongo unavailable")}, reviews: recipeStatsReviewRepository{}, want: http.StatusInternalServerError},
-		{name: "stats dependency failure", path: "/api/v1/recipes/" + id.Hex() + "/reviews/stats", repo: fakeRecipeRepository{item: recipe.Recipe{ID: id}}, reviews: recipeStatsReviewRepository{err: errors.New("mongo unavailable")}, want: http.StatusInternalServerError},
+		{name: "recipe dependency failure", path: "/api/v1/recipes/" + id.Hex() + "/reviews/stats", repo: fakeRecipeRepository{findErr: errors.New("postgres unavailable")}, reviews: recipeStatsReviewRepository{}, want: http.StatusInternalServerError},
+		{name: "stats dependency failure", path: "/api/v1/recipes/" + id.Hex() + "/reviews/stats", repo: fakeRecipeRepository{item: recipe.Recipe{ID: id}}, reviews: recipeStatsReviewRepository{err: errors.New("postgres unavailable")}, want: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := httptest.NewRecorder()

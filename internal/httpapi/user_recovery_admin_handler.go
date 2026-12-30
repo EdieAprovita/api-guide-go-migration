@@ -239,6 +239,10 @@ func (h *Handler) userAdminByID(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusNotFound, "User not found")
 				return
 			}
+			if errors.Is(err, user.ErrConflict) {
+				writeError(w, http.StatusConflict, "User is referenced by other records")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "Unable delete user")
 			return
 		}

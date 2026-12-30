@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/eacm/api-guide-go-migration/internal/objectid"
 	"net/http"
 	"strings"
 
 	"github.com/eacm/api-guide-go-migration/internal/business"
 	"github.com/eacm/api-guide-go-migration/internal/user"
-	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type businessCreateRequest struct {
@@ -41,7 +41,7 @@ func (h *Handler) createBusiness(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Not authorized access route")
 		return
 	}
-	author, err := bson.ObjectIDFromHex(claims.UserID)
+	author, err := objectid.ObjectIDFromHex(claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authorized to access this route")
 		return
@@ -82,7 +82,7 @@ func (h *Handler) createBusiness(w http.ResponseWriter, r *http.Request) {
 	if typeBusiness == "" {
 		typeBusiness = strings.TrimSpace(input.Category)
 	}
-	item := business.Business{NamePlace: name, Author: author, Address: strings.TrimSpace(input.Address), Location: location, Image: strings.TrimSpace(input.Image), Contact: input.Contact, Budget: input.Budget, TypeBusiness: typeBusiness, Hours: input.Hours, Reviews: []bson.ObjectID{}}
+	item := business.Business{NamePlace: name, Author: author, Address: strings.TrimSpace(input.Address), Location: location, Image: strings.TrimSpace(input.Image), Contact: input.Contact, Budget: input.Budget, TypeBusiness: typeBusiness, Hours: input.Hours, Reviews: []objectid.ObjectID{}}
 	created, err := creator.Create(ctx, item)
 	if err != nil {
 		if errors.Is(err, business.ErrConflict) {
